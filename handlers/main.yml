@@ -1,0 +1,6 @@
+---
+- name: Mark the WebAdmin Console password as managed by this role
+  ansible.builtin.file:
+    path: /usr/local/lsws/admin/conf/.ansible_managed_password
+    state: touch
+    mode: '0600'

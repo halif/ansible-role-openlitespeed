@@ -1,6 +1,12 @@
 ---
+- name: Check whether OpenLiteSpeed is already installed
+  ansible.builtin.stat:
+    path: /usr/local/lsws/bin/lshttpd
+  register: openlitespeed_already_installed
+
 - name: Include repository bootstrap
   ansible.builtin.include_tasks: prereqs.yml
+  when: not openlitespeed_already_installed.stat.exists
 
 - name: Include OpenLiteSpeed installation
   ansible.builtin.include_tasks: install.yml

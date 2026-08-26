@@ -1,13 +1,10 @@
----
 - name: Set the WebAdmin Console password
   ansible.builtin.command: /usr/local/lsws/admin/misc/admpass.sh
   args:
     stdin: "{{ openlitespeed_admin_user }}\n{{ openlitespeed_admin_password }}\n{{ openlitespeed_admin_password }}\n"
     creates: /usr/local/lsws/admin/conf/.ansible_managed_password
   no_log: true
+  notify: Mark the WebAdmin Console password as managed by this role
 
-- name: Mark the WebAdmin Console password as managed by this role
-  ansible.builtin.file:
-    path: /usr/local/lsws/admin/conf/.ansible_managed_password
-    state: touch
-    mode: '0600'
+- name: Flush handlers to apply the WebAdmin password marker immediately
+  ansible.builtin.meta: flush_handlers
