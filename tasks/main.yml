@@ -1,0 +1,10 @@
+---
+- name: Include repository bootstrap
+  ansible.builtin.include_tasks: prereqs.yml
+
+- name: Include OpenLiteSpeed installation
+  ansible.builtin.include_tasks: install.yml
+
+- name: Include WebAdmin password configuration
+  ansible.builtin.include_tasks: admin.yml
+  when: openlitespeed_admin_password | length > 0

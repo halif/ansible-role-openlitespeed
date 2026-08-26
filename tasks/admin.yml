@@ -1,0 +1,15 @@
+---
+# admpass.sh последовательно спрашивает логин, пароль и повтор пароля
+# через stdin. Параметр stdin у ansible.builtin.command подаёт текст
+# напрямую в stdin процесса — без shell, без пайпов, без expect.
+#
+# creates на файл с хэшем пароля не даёт роли молча перезаписывать
+# пароль на каждом прогоне: если оператор сменил его вручную через
+# веб-панель после первого применения роли, повторный прогон роли не
+# должен тихо откатить это изменение обратно.
+- name: Set the WebAdmin Console password
+  ansible.builtin.command: /usr/local/lsws/admin/misc/admpass.sh
+  args:
+    stdin: "{{ openlitespeed_admin_user }}\n{{ openlitespeed_admin_password }}\n{{ openlitespeed_admin_password }}\n"
+    creates: /usr/local/lsws/admin/conf/htpasswd
+  no_log: true

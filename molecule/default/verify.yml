@@ -1,0 +1,26 @@
+---
+- name: Verify
+  hosts: all
+  become: true
+  vars:
+    openlitespeed_service_name: "lshttpd"
+  tasks:
+    - name: Check that the OpenLiteSpeed service is active
+      ansible.builtin.systemd:
+        name: "{{ openlitespeed_service_name }}"
+      register: _ols_service
+      until: _ols_service.status.ActiveState == 'active'
+      retries: 12
+      delay: 5
+
+    - name: Verify OpenLiteSpeed is listening on port 8088 (HTTP)
+      ansible.builtin.wait_for:
+        host: 127.0.0.1
+        port: 8088
+        timeout: 30
+
+    - name: Verify WebAdmin Console is listening on port 7080
+      ansible.builtin.wait_for:
+        host: 127.0.0.1
+        port: 7080
+        timeout: 30

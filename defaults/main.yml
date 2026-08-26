@@ -1,0 +1,20 @@
+---
+# Учётка WebAdmin-консоли (порт 7080). Пустой пароль = роль не трогает
+# пароль вообще — при свежей установке пакет сам генерирует случайный
+# пароль и кладёт его в /usr/local/lsws/adminpasswd (см. README).
+openlitespeed_admin_user: "admin"
+openlitespeed_admin_password: ""
+
+# Список пакетов LSPHP для установки, например:
+# ["lsphp84", "lsphp84-common", "lsphp84-mysql"]
+# Пусто = PHP не ставится вообще.
+openlitespeed_php_packages: []
+
+openlitespeed_service_name: "lshttpd"
+openlitespeed_http_port: 8088
+openlitespeed_admin_port: 7080
+
+# Официальный универсальный bootstrap-скрипт репозитория LiteSpeed —
+# сам определяет ОС (Debian/Ubuntu или RHEL-семейство) и подключает
+# нужный репозиторий.
+openlitespeed_repo_install_url: "https://repo.litespeed.sh"
