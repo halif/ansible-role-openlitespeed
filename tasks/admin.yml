@@ -3,5 +3,11 @@
   ansible.builtin.command: /usr/local/lsws/admin/misc/admpass.sh
   args:
     stdin: "{{ openlitespeed_admin_user }}\n{{ openlitespeed_admin_password }}\n{{ openlitespeed_admin_password }}\n"
-    creates: /usr/local/lsws/admin/conf/htpasswd
+    creates: /usr/local/lsws/admin/conf/.ansible_managed_password
   no_log: true
+
+- name: Mark the WebAdmin Console password as managed by this role
+  ansible.builtin.file:
+    path: /usr/local/lsws/admin/conf/.ansible_managed_password
+    state: touch
+    mode: '0600'
