@@ -22,12 +22,11 @@
     dest: /tmp/repo.litespeed.sh
     mode: '0755'
 
-# Скрипт сам определяет ОС (Debian/Ubuntu или RHEL-семейство) и
-# подключает нужный репозиторий — единая команда для обоих семейств,
-# поэтому здесь нет разделения по os_family, в отличие от install.yml.
-# У скрипта нет задокументированного маркера "уже подключено" — честно
-# отмечаем таск как changed при каждом прогоне, а не гадаем с ложной
-# идемпотентностью.
+# The script automatically detects the OS (Debian/Ubuntu or RHEL family) and
+# configures the required repository. Since it's a unified command for both families,
+# there is no os_family separation here, unlike in install.yml.
+# The script lacks a documented "already configured" marker — we intentionally
+# mark the task as 'changed' on every run instead of guessing with fake idempotence.
 - name: Run LiteSpeed repository bootstrap script
   ansible.builtin.command: /tmp/repo.litespeed.sh
   changed_when: true

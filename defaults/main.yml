@@ -1,13 +1,14 @@
 ---
-# Учётка WebAdmin-консоли (порт 7080). Пустой пароль = роль не трогает
-# пароль вообще — при свежей установке пакет сам генерирует случайный
-# пароль и кладёт его в /usr/local/lsws/adminpasswd (см. README).
+# WebAdmin console credentials (port 7080). An empty password means the role
+# will not modify the password at all. On a fresh installation, the package
+# automatically generates a random password and saves it to /usr/local/lsws/adminpasswd
+# (see README).
 openlitespeed_admin_user: "admin"
 openlitespeed_admin_password: ""
 
-# Список пакетов LSPHP для установки, например:
+# List of LSPHP packages to install, for example:
 # ["lsphp84", "lsphp84-common", "lsphp84-mysql"]
-# Пусто = PHP не ставится вообще.
+# Empty = PHP will not be installed at all.
 openlitespeed_php_packages: []
 
 openlitespeed_service_name: "lshttpd"
