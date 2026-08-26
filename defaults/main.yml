@@ -15,7 +15,4 @@ openlitespeed_service_name: "lshttpd"
 openlitespeed_http_port: 8088
 openlitespeed_admin_port: 7080
 
-# Официальный универсальный bootstrap-скрипт репозитория LiteSpeed —
-# сам определяет ОС (Debian/Ubuntu или RHEL-семейство) и подключает
-# нужный репозиторий.
 openlitespeed_repo_install_url: "https://repo.litespeed.sh"
