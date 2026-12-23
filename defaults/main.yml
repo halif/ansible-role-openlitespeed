@@ -1,8 +1,8 @@
 ---
 # WebAdmin console credentials (port 7080). An empty password means the role
 # will not modify the password at all. On a fresh installation, the package
-# automatically generates a random password and saves it to /usr/local/lsws/adminpasswd
-# (see README).
+# automatically generates a random password and saves it to
+# /usr/local/lsws/adminpasswd (see README).
 openlitespeed_admin_user: "admin"
 openlitespeed_admin_password: ""
 
@@ -12,7 +12,12 @@ openlitespeed_admin_password: ""
 openlitespeed_php_packages: []
 
 openlitespeed_service_name: "lshttpd"
+
+# Listener ports. The role updates the port while preserving each listener's
+# existing bind address and all other listener settings.
 openlitespeed_http_port: 8088
+openlitespeed_http_wait_host: 127.0.0.1
 openlitespeed_admin_port: 7080
+openlitespeed_admin_wait_host: 127.0.0.1
 
 openlitespeed_repo_install_url: "https://repo.litespeed.sh"

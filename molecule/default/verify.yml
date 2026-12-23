@@ -1,26 +1,72 @@
 ---
-- name: Verify
+- name: Verify OpenLiteSpeed
   hosts: all
   become: true
   vars:
     openlitespeed_service_name: "lshttpd"
+    openlitespeed_http_port: 18088
+    openlitespeed_admin_port: 17080
   tasks:
     - name: Check that the OpenLiteSpeed service is active
       ansible.builtin.systemd:
         name: "{{ openlitespeed_service_name }}"
-      register: _ols_service
-      until: _ols_service.status.ActiveState == 'active'
+      register: _openlitespeed_service
+      until: _openlitespeed_service.status.ActiveState == 'active'
       retries: 12
       delay: 5
 
-    - name: Verify OpenLiteSpeed is listening on port 8088 (HTTP)
+    - name: Validate OpenLiteSpeed configuration syntax
+      ansible.builtin.command: /usr/local/lsws/bin/openlitespeed -t
+      changed_when: false
+
+    - name: Read the HTTP listener configuration
+      ansible.builtin.slurp:
+        src: /usr/local/lsws/conf/httpd_config.conf
+      register: _openlitespeed_http_config
+
+    - name: Read the WebAdmin listener configuration
+      ansible.builtin.slurp:
+        src: /usr/local/lsws/admin/conf/admin_config.conf
+      register: _openlitespeed_admin_config
+
+    - name: Verify the configured listener addresses and ports
+      ansible.builtin.assert:
+        that:
+          - >-
+            (
+              (_openlitespeed_http_config.content | b64decode)
+              | regex_search(
+                  '(?ms)^\\s*listener\\s+Default\\s*\\{.*?^\\s*address\\s+\\S+:'
+                  ~ (openlitespeed_http_port | string) ~ '\\s*$'
+                )
+            ) is not none
+          - >-
+            (
+              (_openlitespeed_admin_config.content | b64decode)
+              | regex_search(
+                  '(?ms)^\\s*listener\\s+adminListener\\s*\\{.*?^\\s*address\\s+\\S+:'
+                  ~ (openlitespeed_admin_port | string) ~ '\\s*$'
+                )
+            ) is not none
+        fail_msg: OpenLiteSpeed listener configuration does not match the requested ports.
+
+    - name: Verify that the HTTP listener accepts connections
       ansible.builtin.wait_for:
         host: 127.0.0.1
-        port: 8088
+        port: "{{ openlitespeed_http_port }}"
+        state: started
         timeout: 30
 
-    - name: Verify WebAdmin Console is listening on port 7080
+    - name: Verify that the WebAdmin listener accepts connections
       ansible.builtin.wait_for:
         host: 127.0.0.1
-        port: 7080
+        port: "{{ openlitespeed_admin_port }}"
+        state: started
         timeout: 30
+
+    - name: Verify the HTTP listener returns a successful response
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:{{ openlitespeed_http_port }}/"
+        method: GET
+        status_code: 200
+        return_content: false
