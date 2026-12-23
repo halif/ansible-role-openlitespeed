@@ -26,15 +26,3 @@
   when:
     - ansible_facts['os_family'] == 'Debian'
     - openlitespeed_php_packages | length > 0
-
-- name: Ensure OpenLiteSpeed service is enabled and started
-  ansible.builtin.systemd:
-    name: "{{ openlitespeed_service_name }}"
-    state: started
-    enabled: true
-
-- name: Wait for OpenLiteSpeed to accept connections on port {{ openlitespeed_http_port }}
-  ansible.builtin.wait_for:
-    host: 127.0.0.1
-    port: "{{ openlitespeed_http_port }}"
-    timeout: 30

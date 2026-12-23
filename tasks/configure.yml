@@ -1,0 +1,76 @@
+---
+- name: Check that the OpenLiteSpeed HTTP configuration file exists
+  ansible.builtin.stat:
+    path: /usr/local/lsws/conf/httpd_config.conf
+  register: _openlitespeed_http_config_stat
+
+- name: Check that the OpenLiteSpeed WebAdmin configuration file exists
+  ansible.builtin.stat:
+    path: /usr/local/lsws/admin/conf/admin_config.conf
+  register: _openlitespeed_admin_config_stat
+
+- name: Ensure OpenLiteSpeed listener configuration files are present
+  ansible.builtin.assert:
+    that:
+      - _openlitespeed_http_config_stat.stat.exists
+      - _openlitespeed_http_config_stat.stat.isreg
+      - _openlitespeed_admin_config_stat.stat.exists
+      - _openlitespeed_admin_config_stat.stat.isreg
+    fail_msg: >-
+      OpenLiteSpeed listener configuration files were not found
+      in the standard installation paths under /usr/local/lsws.
+
+- name: Configure the HTTP listener port
+  ansible.builtin.replace:
+    path: /usr/local/lsws/conf/httpd_config.conf
+    after: '(?m)^\s*listener\s+Default\s*\{'
+    before: '(?m)^\s*\}'
+    regexp: '(?m)^(\s*address\s+\S+:)\d+(\s*(?:#.*)?)$'
+    replace: '\g<1>{{ openlitespeed_http_port }}\g<2>'
+    backup: true
+  notify: Restart OpenLiteSpeed
+
+- name: Configure the WebAdmin listener port
+  ansible.builtin.replace:
+    path: /usr/local/lsws/admin/conf/admin_config.conf
+    after: '(?m)^\s*listener\s+adminListener\s*\{'
+    before: '(?m)^\s*\}'
+    regexp: '(?m)^(\s*address\s+\S+:)\d+(\s*(?:#.*)?)$'
+    replace: '\g<1>{{ openlitespeed_admin_port }}\g<2>'
+    backup: true
+  notify: Restart OpenLiteSpeed
+
+- name: Inspect default Example document root permissions
+  ansible.builtin.stat:
+    path: /usr/local/lsws/Example/html
+  register: _openlitespeed_example_docroot_stat
+
+- name: Read configured OpenLiteSpeed server group
+  ansible.builtin.command:
+    argv:
+      - awk
+      - '$1 == "group" { print $2; exit }'
+      - /usr/local/lsws/conf/httpd_config.conf
+  register: _openlitespeed_server_group
+  changed_when: false
+
+- name: Validate configured OpenLiteSpeed server group
+  ansible.builtin.assert:
+    that:
+      - _openlitespeed_server_group.stdout | trim | length > 0
+    fail_msg: >-
+      Unable to determine the OpenLiteSpeed server group
+      from httpd_config.conf.
+
+- name: Ensure default Example document root has correct ownership
+  ansible.builtin.file:
+    path: /usr/local/lsws/Example/html
+    state: directory
+    owner: lsadm
+    group: "{{ _openlitespeed_server_group.stdout | trim }}"
+    mode: "{{ _openlitespeed_example_docroot_stat.stat.mode | default('0755') }}"
+
+- name: Validate OpenLiteSpeed configuration syntax
+  ansible.builtin.command:
+    cmd: /usr/local/lsws/bin/openlitespeed -t
+  changed_when: false

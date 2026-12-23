@@ -4,5 +4,8 @@
   become: true
   vars:
     openlitespeed_admin_password: "molecule-test-password"
+    # Use non-default ports to prove that the role changes the actual listeners.
+    openlitespeed_http_port: 18088
+    openlitespeed_admin_port: 17080
   roles:
     - role: halif.openlitespeed

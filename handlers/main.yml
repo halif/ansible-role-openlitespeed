@@ -4,3 +4,8 @@
     path: /usr/local/lsws/admin/conf/.ansible_managed_password
     state: touch
     mode: '0600'
+
+- name: Restart OpenLiteSpeed
+  ansible.builtin.systemd:
+    name: "{{ openlitespeed_service_name }}"
+    state: restarted
