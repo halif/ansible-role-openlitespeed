@@ -3,7 +3,11 @@ name: CI
 
 on:
   push:
-    branches: [main, master]
+    branches:
+      - main
+      - master
+      - stage1/listener-configuration
+
   pull_request:
 
 jobs:
@@ -23,7 +27,7 @@ jobs:
         run: yamllint -c .config/yamllint.yml .
 
       - name: Run ansible-lint
-        run: ansible-lint  # сам найдёт .config/ansible-lint.yml
+        run: ansible-lint
 
   molecule:
     needs: lint
