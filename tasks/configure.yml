@@ -40,12 +40,17 @@
     backup: true
   notify: Restart OpenLiteSpeed
 
+- name: Inspect default Example document root permissions
+  ansible.builtin.stat:
+    path: /usr/local/lsws/Example/html
+  register: _openlitespeed_example_docroot_stat
+
 - name: Ensure default Example document root has correct ownership
   ansible.builtin.file:
     path: /usr/local/lsws/Example/html
-    owner: lsadm
-    group: lsadm
     state: directory
+    owner: lsadm
+    mode: "{{ _openlitespeed_example_docroot_stat.stat.mode | default('0755') }}"
 
 - name: Validate OpenLiteSpeed configuration syntax
   ansible.builtin.command: /usr/local/lsws/bin/openlitespeed -t
