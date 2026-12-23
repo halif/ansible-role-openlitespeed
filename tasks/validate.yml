@@ -1,0 +1,14 @@
+---
+- name: Validate OpenLiteSpeed listener ports
+  ansible.builtin.assert:
+    that:
+      - (openlitespeed_http_port | string) is match('^[0-9]+$')
+      - (openlitespeed_http_port | int) >= 1
+      - (openlitespeed_http_port | int) <= 65535
+      - (openlitespeed_admin_port | string) is match('^[0-9]+$')
+      - (openlitespeed_admin_port | int) >= 1
+      - (openlitespeed_admin_port | int) <= 65535
+      - openlitespeed_http_wait_host | string | length > 0
+      - openlitespeed_admin_wait_host | string | length > 0
+    fail_msg: >-
+      OpenLiteSpeed listener ports must be integers between 1 and 65535, and wait hosts must be non-empty.

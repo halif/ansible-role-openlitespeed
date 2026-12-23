@@ -1,0 +1,45 @@
+---
+- name: Check that the OpenLiteSpeed HTTP configuration file exists
+  ansible.builtin.stat:
+    path: /usr/local/lsws/conf/httpd_config.conf
+  register: _openlitespeed_http_config_stat
+
+- name: Check that the OpenLiteSpeed WebAdmin configuration file exists
+  ansible.builtin.stat:
+    path: /usr/local/lsws/admin/conf/admin_config.conf
+  register: _openlitespeed_admin_config_stat
+
+- name: Ensure OpenLiteSpeed listener configuration files are present
+  ansible.builtin.assert:
+    that:
+      - _openlitespeed_http_config_stat.stat.exists
+      - _openlitespeed_http_config_stat.stat.isreg
+      - _openlitespeed_admin_config_stat.stat.exists
+      - _openlitespeed_admin_config_stat.stat.isreg
+    fail_msg: >-
+      OpenLiteSpeed listener configuration files were not found in the
+      standard installation paths under /usr/local/lsws.
+
+- name: Configure the HTTP listener port
+  ansible.builtin.replace:
+    path: /usr/local/lsws/conf/httpd_config.conf
+    after: '(?m)^\s*listener\s+Default\s*\{'
+    before: '(?m)^\s*\}'
+    regexp: '(?m)^(\s*address\s+\S+:)\d+(\s*(?:#.*)?)$'
+    replace: '\g<1>{{ openlitespeed_http_port }}\g<2>'
+    backup: true
+  notify: Restart OpenLiteSpeed
+
+- name: Configure the WebAdmin listener port
+  ansible.builtin.replace:
+    path: /usr/local/lsws/admin/conf/admin_config.conf
+    after: '(?m)^\s*listener\s+adminListener\s*\{'
+    before: '(?m)^\s*\}'
+    regexp: '(?m)^(\s*address\s+\S+:)\d+(\s*(?:#.*)?)$'
+    replace: '\g<1>{{ openlitespeed_admin_port }}\g<2>'
+    backup: true
+  notify: Restart OpenLiteSpeed
+
+- name: Validate OpenLiteSpeed configuration syntax
+  ansible.builtin.command: /usr/local/lsws/bin/openlitespeed -t
+  changed_when: false

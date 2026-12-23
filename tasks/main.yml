@@ -1,4 +1,7 @@
 ---
+- name: Validate OpenLiteSpeed role settings
+  ansible.builtin.import_tasks: validate.yml
+
 - name: Check whether OpenLiteSpeed is already installed
   ansible.builtin.stat:
     path: /usr/local/lsws/bin/lshttpd
@@ -8,8 +11,34 @@
   ansible.builtin.include_tasks: prereqs.yml
   when: not openlitespeed_already_installed.stat.exists
 
-- name: Include OpenLiteSpeed installation
+- name: Include OpenLiteSpeed package installation
   ansible.builtin.include_tasks: install.yml
+
+- name: Configure OpenLiteSpeed listeners
+  ansible.builtin.include_tasks: configure.yml
+
+- name: Ensure OpenLiteSpeed service is enabled and started
+  ansible.builtin.systemd:
+    name: "{{ openlitespeed_service_name }}"
+    state: started
+    enabled: true
+
+- name: Apply pending OpenLiteSpeed configuration changes
+  ansible.builtin.meta: flush_handlers
+
+- name: Wait for OpenLiteSpeed HTTP listener on {{ openlitespeed_http_port }}
+  ansible.builtin.wait_for:
+    host: "{{ openlitespeed_http_wait_host }}"
+    port: "{{ openlitespeed_http_port }}"
+    state: started
+    timeout: 60
+
+- name: Wait for OpenLiteSpeed WebAdmin listener on {{ openlitespeed_admin_port }}
+  ansible.builtin.wait_for:
+    host: "{{ openlitespeed_admin_wait_host }}"
+    port: "{{ openlitespeed_admin_port }}"
+    state: started
+    timeout: 60
 
 - name: Include WebAdmin password configuration
   ansible.builtin.include_tasks: admin.yml
