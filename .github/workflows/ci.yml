@@ -7,12 +7,13 @@ on:
       - main
       - master
       - stage1/listener-configuration
-
   pull_request:
 
 jobs:
   lint:
+    name: Lint
     runs-on: ubuntu-latest
+
     steps:
       - uses: actions/checkout@v4
 
@@ -29,9 +30,16 @@ jobs:
       - name: Run ansible-lint
         run: ansible-lint
 
-  molecule:
+  molecule-ubuntu:
+    name: Molecule / Ubuntu 22.04
     needs: lint
     runs-on: ubuntu-latest
+
+    env:
+      OLS_TEST_PLATFORM: ubuntu2204-ols
+      OLS_TEST_IMAGE: geerlingguy/docker-ubuntu2204-ansible:latest
+      OLS_TEST_INIT: /sbin/init
+
     steps:
       - uses: actions/checkout@v4
 
@@ -42,5 +50,28 @@ jobs:
       - name: Install dependencies
         run: pip install ansible molecule "molecule-plugins[docker]" docker
 
-      - name: Run molecule test
+      - name: Run Molecule tests
+        run: molecule test
+
+  molecule-rocky:
+    name: Molecule / Rocky Linux 9
+    needs: lint
+    runs-on: ubuntu-latest
+
+    env:
+      OLS_TEST_PLATFORM: rockylinux9-ols
+      OLS_TEST_IMAGE: geerlingguy/docker-rockylinux9-ansible:latest
+      OLS_TEST_INIT: /usr/sbin/init
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: pip install ansible molecule "molecule-plugins[docker]" docker
+
+      - name: Run Molecule tests
         run: molecule test
