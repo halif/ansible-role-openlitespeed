@@ -6,7 +6,26 @@
     openlitespeed_service_name: "lshttpd"
     openlitespeed_http_port: 18088
     openlitespeed_admin_port: 17080
+
   tasks:
+    - name: Inspect the default Example document root
+      ansible.builtin.stat:
+        path: /usr/local/lsws/Example/html
+      register: _openlitespeed_example_docroot
+
+    - name: Verify the default Example document root ownership
+      ansible.builtin.assert:
+        that:
+          - _openlitespeed_example_docroot.stat.exists | default(false)
+          - _openlitespeed_example_docroot.stat.isdir | default(false)
+          - >-
+            (_openlitespeed_example_docroot.stat.pw_name | default(''))
+            == 'lsadm'
+        fail_msg: >-
+          The default Example document root must be owned by lsadm.
+          Current owner:
+          {{ _openlitespeed_example_docroot.stat.pw_name | default('unknown') }}.
+
     - name: Check that the OpenLiteSpeed service is active
       ansible.builtin.systemd:
         name: "{{ openlitespeed_service_name }}"
@@ -48,7 +67,9 @@
                   ~ (openlitespeed_admin_port | string) ~ '\\s*$'
                 )
             ) is not none
-        fail_msg: OpenLiteSpeed listener configuration does not match the requested ports.
+        fail_msg: >-
+          OpenLiteSpeed listener configuration does not match
+          the requested ports.
 
     - name: Verify that the HTTP listener accepts connections
       ansible.builtin.wait_for:

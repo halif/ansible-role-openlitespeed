@@ -40,6 +40,13 @@
     backup: true
   notify: Restart OpenLiteSpeed
 
+- name: Ensure default Example document root has correct ownership
+  ansible.builtin.file:
+    path: /usr/local/lsws/Example/html
+    owner: lsadm
+    group: lsadm
+    state: directory
+
 - name: Validate OpenLiteSpeed configuration syntax
   ansible.builtin.command: /usr/local/lsws/bin/openlitespeed -t
   changed_when: false
