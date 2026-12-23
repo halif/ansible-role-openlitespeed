@@ -13,18 +13,23 @@
         path: /usr/local/lsws/Example/html
       register: _openlitespeed_example_docroot
 
-    - name: Verify the default Example document root ownership
+    - name: Verify the default Example document root ownership and permissions
       ansible.builtin.assert:
         that:
           - _openlitespeed_example_docroot.stat.exists | default(false)
           - _openlitespeed_example_docroot.stat.isdir | default(false)
-          - >-
-            (_openlitespeed_example_docroot.stat.pw_name | default(''))
-            == 'lsadm'
+          - _openlitespeed_example_docroot.stat.pw_name == 'lsadm'
+          - _openlitespeed_example_docroot.stat.uid | int >= 11
+          - _openlitespeed_example_docroot.stat.gid | int >= 10
         fail_msg: >-
-          The default Example document root must be owned by lsadm.
+          The default Example document root has incorrect ownership.
+          Expected owner lsadm, UID >= 11 and GID >= 10.
           Current owner:
-          {{ _openlitespeed_example_docroot.stat.pw_name | default('unknown') }}.
+          {{ _openlitespeed_example_docroot.stat.pw_name | default('unknown') }},
+          UID:
+          {{ _openlitespeed_example_docroot.stat.uid | default('unknown') }},
+          GID:
+          {{ _openlitespeed_example_docroot.stat.gid | default('unknown') }}.
 
     - name: Check that the OpenLiteSpeed service is active
       ansible.builtin.systemd:
@@ -35,7 +40,8 @@
       delay: 5
 
     - name: Validate OpenLiteSpeed configuration syntax
-      ansible.builtin.command: /usr/local/lsws/bin/openlitespeed -t
+      ansible.builtin.command:
+        cmd: /usr/local/lsws/bin/openlitespeed -t
       changed_when: false
 
     - name: Read the HTTP listener configuration
