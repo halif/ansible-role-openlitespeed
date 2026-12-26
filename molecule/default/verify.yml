@@ -5,14 +5,32 @@
   vars:
     openlitespeed_service_name: "lshttpd"
     openlitespeed_admin_user: "admin"
-    openlitespeed_admin_password: "molecule-test-password"
+    # The role initially configured this password during converge.
+    openlitespeed_admin_original_password: "molecule-test-password"
+    # side_effect.yml manually rotates it; a subsequent converge must preserve it.
+    openlitespeed_admin_password: "molecule-rotated-password"
     openlitespeed_webadmin_enabled: true
     openlitespeed_webadmin_allowed_ips:
       - 127.0.0.1
     openlitespeed_http_port: 18088
     openlitespeed_admin_port: 17080
+    openlitespeed_drifted_http_port: 18089
 
   tasks:
+    - name: Inspect the OpenLiteSpeed server binary
+      ansible.builtin.stat:
+        path: /usr/local/lsws/bin/lshttpd
+      register: _openlitespeed_binary
+
+    - name: Verify the OpenLiteSpeed server binary is installed and executable
+      ansible.builtin.assert:
+        that:
+          - _openlitespeed_binary.stat.exists | default(false)
+          - _openlitespeed_binary.stat.isreg | default(false)
+          - _openlitespeed_binary.stat.executable | default(false)
+        fail_msg: >-
+          The OpenLiteSpeed server binary is missing or is not executable.
+
     - name: Inspect the default Example document root
       ansible.builtin.stat:
         path: /usr/local/lsws/Example/html
@@ -43,6 +61,25 @@
       until: _openlitespeed_service.status.ActiveState == 'active'
       retries: 12
       delay: 5
+
+    - name: Check whether OpenLiteSpeed is enabled at boot
+      ansible.builtin.command:
+        argv:
+          - systemctl
+          - is-enabled
+          - "{{ openlitespeed_service_name }}"
+      register: _openlitespeed_service_enabled
+      changed_when: false
+      failed_when: false
+
+    - name: Verify the OpenLiteSpeed service is enabled at boot
+      ansible.builtin.assert:
+        that:
+          - _openlitespeed_service_enabled.stdout | trim == 'enabled'
+        fail_msg: >-
+          OpenLiteSpeed systemd service must be enabled at boot.
+          systemctl is-enabled returned:
+          {{ _openlitespeed_service_enabled.stdout | default('no output') }}.
 
     - name: Validate OpenLiteSpeed configuration syntax
       ansible.builtin.command:
@@ -80,7 +117,14 @@
             ) is not none
         fail_msg: >-
           OpenLiteSpeed listener configuration does not match
-          the requested ports.
+          the requested ports after the regression converge.
+
+    - name: Verify the simulated drifted HTTP port is no longer listening
+      ansible.builtin.wait_for:
+        host: 127.0.0.1
+        port: "{{ openlitespeed_drifted_http_port }}"
+        state: stopped
+        timeout: 5
 
     - name: Verify that the HTTP listener accepts connections
       ansible.builtin.wait_for:
@@ -136,7 +180,7 @@
         status_code: 403
         return_content: false
 
-    - name: Fetch the WebAdmin login page for a valid login session
+    - name: Fetch the WebAdmin login page for the rotated-password session
       ansible.builtin.uri:
         url: "https://127.0.0.1:{{ openlitespeed_admin_port }}/login.php"
         method: GET
@@ -147,7 +191,7 @@
       register: _openlitespeed_valid_login_page
       no_log: true
 
-    - name: Verify valid WebAdmin credentials are accepted
+    - name: Verify manually rotated WebAdmin credentials are accepted after converge
       ansible.builtin.uri:
         url: "https://127.0.0.1:{{ openlitespeed_admin_port }}/login.php"
         method: POST
@@ -164,7 +208,7 @@
       register: _openlitespeed_valid_login
       no_log: true
 
-    - name: Fetch a fresh WebAdmin login page for the invalid-login test
+    - name: Fetch a fresh WebAdmin login page for the previous-password test
       ansible.builtin.uri:
         url: "https://127.0.0.1:{{ openlitespeed_admin_port }}/login.php"
         method: GET
@@ -175,7 +219,7 @@
       register: _openlitespeed_invalid_login_page
       no_log: true
 
-    - name: Verify invalid WebAdmin credentials are rejected
+    - name: Verify the original WebAdmin password is rejected after manual rotation
       ansible.builtin.uri:
         url: "https://127.0.0.1:{{ openlitespeed_admin_port }}/login.php"
         method: POST
@@ -185,20 +229,21 @@
         body_format: form-urlencoded
         body:
           userid: "{{ openlitespeed_admin_user }}"
-          pass: "definitely-wrong-molecule-password"
+          pass: "{{ openlitespeed_admin_original_password }}"
         headers:
           Cookie: "{{ _openlitespeed_invalid_login_page.cookies_string | default('') }}"
         return_content: true
       register: _openlitespeed_invalid_login
       no_log: true
 
-    - name: Confirm the invalid WebAdmin login was rejected
+    - name: Confirm the original WebAdmin password was rejected
       ansible.builtin.assert:
         that:
           - _openlitespeed_invalid_login.status == 200
           - "'invalid credentials' in (_openlitespeed_invalid_login.content | lower)"
         fail_msg: >-
-          WebAdmin did not return the expected invalid-credentials response.
+          The original WebAdmin password was still accepted or the expected
+          invalid-credentials response was not returned after manual rotation.
 
     - name: Inspect the generated WebAdmin password file
       ansible.builtin.stat:
@@ -232,4 +277,4 @@
           - _openlitespeed_password_marker_stat.stat.mode == '0600'
         fail_msg: >-
           One or more WebAdmin credential files have unexpected ownership
-          or permissions.
+          or permissions after manual password rotation and re-convergence.
