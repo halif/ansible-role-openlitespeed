@@ -1,0 +1,64 @@
+---
+- name: Read the installed OpenLiteSpeed version
+  ansible.builtin.command:
+    cmd: /usr/local/lsws/bin/lshttpd -v
+  register: _openlitespeed_installed_version
+  changed_when: false
+
+- name: Ensure the installed OpenLiteSpeed supports WebAdmin access controls
+  ansible.builtin.assert:
+    that:
+      - >-
+        (
+          (_openlitespeed_installed_version.stdout | regex_search('[0-9]+\\.[0-9]+\\.[0-9]+'))
+          is version('1.9.4', '>=')
+        )
+    fail_msg: >-
+      WebAdmin enable/disable and IP allowlist management require
+      OpenLiteSpeed 1.9.4 or newer. Installed version output:
+      {{ _openlitespeed_installed_version.stdout | default('unavailable') }}
+
+- name: Enable WebAdmin Console with the configured IP allowlist
+  ansible.builtin.copy:
+    dest: /usr/local/lsws/admin/conf/enable_webadmin
+    content: "{{ openlitespeed_webadmin_allowed_ips | join('\n') }}\n"
+    owner: root
+    group: root
+    mode: "0600"
+  when: openlitespeed_webadmin_enabled
+  notify: Restart OpenLiteSpeed
+
+- name: Disable WebAdmin Console when not explicitly enabled
+  ansible.builtin.file:
+    path: /usr/local/lsws/admin/conf/enable_webadmin
+    state: absent
+  when: not openlitespeed_webadmin_enabled
+  notify: Restart OpenLiteSpeed
+
+- name: Inspect the generated WebAdmin installer password file
+  ansible.builtin.stat:
+    path: /usr/local/lsws/adminpasswd
+  register: _openlitespeed_adminpasswd_stat
+
+- name: Restrict access to the generated WebAdmin installer password file
+  ansible.builtin.file:
+    path: /usr/local/lsws/adminpasswd
+    state: file
+    owner: root
+    group: root
+    mode: "0600"
+  when: _openlitespeed_adminpasswd_stat.stat.exists
+
+- name: Inspect the WebAdmin password hash file
+  ansible.builtin.stat:
+    path: /usr/local/lsws/admin/conf/htpasswd
+  register: _openlitespeed_htpasswd_stat
+
+- name: Ensure the WebAdmin password hash is readable only by lsadm
+  ansible.builtin.file:
+    path: /usr/local/lsws/admin/conf/htpasswd
+    state: file
+    owner: lsadm
+    group: lsadm
+    mode: "0600"
+  when: _openlitespeed_htpasswd_stat.stat.exists

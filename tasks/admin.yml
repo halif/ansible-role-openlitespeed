@@ -1,10 +1,48 @@
-- name: Set the WebAdmin Console password
-  ansible.builtin.command: /usr/local/lsws/admin/misc/admpass.sh
-  args:
+---
+- name: Set the WebAdmin Console password once
+  ansible.builtin.command:
+    cmd: /usr/local/lsws/admin/misc/admpass.sh
     stdin: "{{ openlitespeed_admin_user }}\n{{ openlitespeed_admin_password }}\n{{ openlitespeed_admin_password }}\n"
     creates: /usr/local/lsws/admin/conf/.ansible_managed_password
   no_log: true
+  diff: false
   notify: Mark the WebAdmin Console password as managed by this role
 
 - name: Flush handlers to apply the WebAdmin password marker immediately
   ansible.builtin.meta: flush_handlers
+
+- name: Inspect the WebAdmin password hash file after password configuration
+  ansible.builtin.stat:
+    path: /usr/local/lsws/admin/conf/htpasswd
+  register: _openlitespeed_htpasswd_after_password
+
+- name: Ensure the WebAdmin password hash file exists
+  ansible.builtin.assert:
+    that:
+      - _openlitespeed_htpasswd_after_password.stat.exists | default(false)
+      - _openlitespeed_htpasswd_after_password.stat.isreg | default(false)
+    fail_msg: >-
+      The WebAdmin password command completed, but the expected htpasswd
+      file was not found.
+
+- name: Protect the WebAdmin password hash file
+  ansible.builtin.file:
+    path: /usr/local/lsws/admin/conf/htpasswd
+    state: file
+    owner: lsadm
+    group: lsadm
+    mode: "0600"
+
+- name: Inspect the password management marker
+  ansible.builtin.stat:
+    path: /usr/local/lsws/admin/conf/.ansible_managed_password
+  register: _openlitespeed_password_marker
+
+- name: Ensure the password management marker is root-only
+  ansible.builtin.file:
+    path: /usr/local/lsws/admin/conf/.ansible_managed_password
+    state: file
+    owner: root
+    group: root
+    mode: "0600"
+  when: _openlitespeed_password_marker.stat.exists

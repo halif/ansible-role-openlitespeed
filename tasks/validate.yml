@@ -11,4 +11,51 @@
       - openlitespeed_http_wait_host | string | length > 0
       - openlitespeed_admin_wait_host | string | length > 0
     fail_msg: >-
-      OpenLiteSpeed listener ports must be integers between 1 and 65535, and wait hosts must be non-empty.
+      OpenLiteSpeed listener ports must be integers between 1 and 65535,
+      and wait hosts must be non-empty.
+
+- name: Validate WebAdmin access-control settings
+  ansible.builtin.assert:
+    that:
+      - openlitespeed_webadmin_enabled is boolean
+      - openlitespeed_webadmin_allowed_ips is sequence
+      - openlitespeed_webadmin_allowed_ips is not string
+      - >-
+        (not openlitespeed_webadmin_enabled)
+        or (openlitespeed_webadmin_allowed_ips | length > 0)
+      - openlitespeed_admin_user is string
+      - openlitespeed_admin_user | length > 0
+      - "'\\n' not in openlitespeed_admin_user"
+      - "'\\r' not in openlitespeed_admin_user"
+      - openlitespeed_admin_password is string
+      - >-
+        (openlitespeed_admin_password | length == 0)
+        or (openlitespeed_admin_password | length >= 12)
+      - "'\\n' not in openlitespeed_admin_password"
+      - "'\\r' not in openlitespeed_admin_password"
+    fail_msg: >-
+      WebAdmin must be configured with a boolean enabled flag. When enabled,
+      provide at least one valid IP address or CIDR in
+      openlitespeed_webadmin_allowed_ips. The admin username must be non-empty,
+      and a configured password must contain at least 12 characters without
+      newline characters.
+
+- name: Validate WebAdmin allowlist entries are strings
+  ansible.builtin.assert:
+    that:
+      - item is string
+      - item | length > 0
+    fail_msg: "Every WebAdmin allowlist entry must be a non-empty IP or CIDR string."
+  loop: "{{ openlitespeed_webadmin_allowed_ips }}"
+  when: openlitespeed_webadmin_enabled
+
+- name: Validate WebAdmin allowlist IP addresses and networks
+  ansible.builtin.command:
+    argv:
+      - python3
+      - -c
+      - "import ipaddress, sys; ipaddress.ip_network(sys.argv[1], strict=False)"
+      - "{{ item }}"
+  loop: "{{ openlitespeed_webadmin_allowed_ips }}"
+  changed_when: false
+  when: openlitespeed_webadmin_enabled
