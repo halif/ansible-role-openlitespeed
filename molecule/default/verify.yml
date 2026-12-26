@@ -4,6 +4,11 @@
   become: true
   vars:
     openlitespeed_service_name: "lshttpd"
+    openlitespeed_admin_user: "admin"
+    openlitespeed_admin_password: "molecule-test-password"
+    openlitespeed_webadmin_enabled: true
+    openlitespeed_webadmin_allowed_ips:
+      - 127.0.0.1
     openlitespeed_http_port: 18088
     openlitespeed_admin_port: 17080
 
@@ -97,3 +102,134 @@
         method: GET
         status_code: 200
         return_content: false
+
+    - name: Inspect the WebAdmin enable file
+      ansible.builtin.stat:
+        path: /usr/local/lsws/admin/conf/enable_webadmin
+      register: _openlitespeed_webadmin_enable_stat
+
+    - name: Read the WebAdmin allowlist
+      ansible.builtin.slurp:
+        src: /usr/local/lsws/admin/conf/enable_webadmin
+      register: _openlitespeed_webadmin_allowlist
+
+    - name: Verify WebAdmin is enabled with a root-only allowlist
+      ansible.builtin.assert:
+        that:
+          - _openlitespeed_webadmin_enable_stat.stat.exists
+          - _openlitespeed_webadmin_enable_stat.stat.pw_name == 'root'
+          - _openlitespeed_webadmin_enable_stat.stat.gr_name == 'root'
+          - _openlitespeed_webadmin_enable_stat.stat.mode == '0600'
+          - >-
+            '127.0.0.1' in
+            (_openlitespeed_webadmin_allowlist.content | b64decode)
+        fail_msg: >-
+          WebAdmin enable_webadmin file does not have the expected owner,
+          permissions or loopback allowlist.
+
+    - name: Verify WebAdmin rejects connections from a non-allowlisted interface address
+      ansible.builtin.uri:
+        url: "https://{{ ansible_facts.default_ipv4.address }}:{{ openlitespeed_admin_port }}/login.php"
+        method: GET
+        validate_certs: false
+        follow_redirects: none
+        status_code: 403
+        return_content: false
+
+    - name: Fetch the WebAdmin login page for a valid login session
+      ansible.builtin.uri:
+        url: "https://127.0.0.1:{{ openlitespeed_admin_port }}/login.php"
+        method: GET
+        validate_certs: false
+        follow_redirects: none
+        status_code: 200
+        return_content: false
+      register: _openlitespeed_valid_login_page
+      no_log: true
+
+    - name: Verify valid WebAdmin credentials are accepted
+      ansible.builtin.uri:
+        url: "https://127.0.0.1:{{ openlitespeed_admin_port }}/login.php"
+        method: POST
+        validate_certs: false
+        follow_redirects: none
+        status_code: 302
+        body_format: form-urlencoded
+        body:
+          userid: "{{ openlitespeed_admin_user }}"
+          pass: "{{ openlitespeed_admin_password }}"
+        headers:
+          Cookie: "{{ _openlitespeed_valid_login_page.cookies_string | default('') }}"
+        return_content: false
+      register: _openlitespeed_valid_login
+      no_log: true
+
+    - name: Fetch a fresh WebAdmin login page for the invalid-login test
+      ansible.builtin.uri:
+        url: "https://127.0.0.1:{{ openlitespeed_admin_port }}/login.php"
+        method: GET
+        validate_certs: false
+        follow_redirects: none
+        status_code: 200
+        return_content: false
+      register: _openlitespeed_invalid_login_page
+      no_log: true
+
+    - name: Verify invalid WebAdmin credentials are rejected
+      ansible.builtin.uri:
+        url: "https://127.0.0.1:{{ openlitespeed_admin_port }}/login.php"
+        method: POST
+        validate_certs: false
+        follow_redirects: none
+        status_code: 200
+        body_format: form-urlencoded
+        body:
+          userid: "{{ openlitespeed_admin_user }}"
+          pass: "definitely-wrong-molecule-password"
+        headers:
+          Cookie: "{{ _openlitespeed_invalid_login_page.cookies_string | default('') }}"
+        return_content: true
+      register: _openlitespeed_invalid_login
+      no_log: true
+
+    - name: Confirm the invalid WebAdmin login was rejected
+      ansible.builtin.assert:
+        that:
+          - _openlitespeed_invalid_login.status == 200
+          - "'invalid credentials' in (_openlitespeed_invalid_login.content | lower)"
+        fail_msg: >-
+          WebAdmin did not return the expected invalid-credentials response.
+
+    - name: Inspect the generated WebAdmin password file
+      ansible.builtin.stat:
+        path: /usr/local/lsws/adminpasswd
+      register: _openlitespeed_adminpasswd_stat
+
+    - name: Inspect the WebAdmin password hash file
+      ansible.builtin.stat:
+        path: /usr/local/lsws/admin/conf/htpasswd
+      register: _openlitespeed_htpasswd_stat
+
+    - name: Inspect the WebAdmin password management marker
+      ansible.builtin.stat:
+        path: /usr/local/lsws/admin/conf/.ansible_managed_password
+      register: _openlitespeed_password_marker_stat
+
+    - name: Verify WebAdmin credential files have restrictive permissions
+      ansible.builtin.assert:
+        that:
+          - _openlitespeed_adminpasswd_stat.stat.exists
+          - _openlitespeed_adminpasswd_stat.stat.pw_name == 'root'
+          - _openlitespeed_adminpasswd_stat.stat.gr_name == 'root'
+          - _openlitespeed_adminpasswd_stat.stat.mode == '0600'
+          - _openlitespeed_htpasswd_stat.stat.exists
+          - _openlitespeed_htpasswd_stat.stat.pw_name == 'lsadm'
+          - _openlitespeed_htpasswd_stat.stat.gr_name == 'lsadm'
+          - _openlitespeed_htpasswd_stat.stat.mode == '0600'
+          - _openlitespeed_password_marker_stat.stat.exists
+          - _openlitespeed_password_marker_stat.stat.pw_name == 'root'
+          - _openlitespeed_password_marker_stat.stat.gr_name == 'root'
+          - _openlitespeed_password_marker_stat.stat.mode == '0600'
+        fail_msg: >-
+          One or more WebAdmin credential files have unexpected ownership
+          or permissions.

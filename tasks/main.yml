@@ -17,6 +17,9 @@
 - name: Configure OpenLiteSpeed listeners
   ansible.builtin.include_tasks: configure.yml
 
+- name: Configure WebAdmin access and protect credential files
+  ansible.builtin.include_tasks: security.yml
+
 - name: Ensure OpenLiteSpeed service is enabled and started
   ansible.builtin.systemd:
     name: "{{ openlitespeed_service_name }}"
