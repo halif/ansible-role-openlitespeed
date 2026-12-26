@@ -20,6 +20,49 @@
 - name: Configure WebAdmin access and protect credential files
   ansible.builtin.include_tasks: security.yml
 
+- name: Gather installed service facts
+  ansible.builtin.service_facts:
+
+- name: Detect installed OpenLiteSpeed systemd service
+  ansible.builtin.set_fact:
+    _openlitespeed_detected_service_name: >-
+      {{
+        (
+          [
+            'lshttpd.service',
+            'lsws.service',
+            'lshttpd',
+            'lsws'
+          ]
+          | select('in', ansible_facts.services.keys() | list)
+          | list
+          | first
+          | default('')
+        )
+        | regex_replace('\\.service$', '')
+      }}
+
+- name: Use automatically detected OpenLiteSpeed service name
+  ansible.builtin.set_fact:
+    openlitespeed_service_name: >-
+      {{ _openlitespeed_detected_service_name }}
+  when: openlitespeed_service_name | default('') | trim | length == 0
+
+- name: Validate detected OpenLiteSpeed service
+  ansible.builtin.assert:
+    that:
+      - openlitespeed_service_name | default('') | trim | length > 0
+      - >-
+        openlitespeed_service_name in ansible_facts.services
+        or
+        (openlitespeed_service_name ~ '.service')
+        in ansible_facts.services
+    fail_msg: >-
+      Unable to find an installed OpenLiteSpeed systemd service.
+      Detected candidate:
+      {{ _openlitespeed_detected_service_name | default('none') }}.
+      Set openlitespeed_service_name explicitly if necessary.
+
 - name: Ensure OpenLiteSpeed service is enabled and started
   ansible.builtin.systemd:
     name: "{{ openlitespeed_service_name }}"
