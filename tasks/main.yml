@@ -14,72 +14,44 @@
 - name: Include OpenLiteSpeed package installation
   ansible.builtin.include_tasks: install.yml
 
+- name: Resolve OpenLiteSpeed systemd service name
+  ansible.builtin.set_fact:
+    _openlitespeed_effective_service_name: >-
+      {{
+        openlitespeed_service_name_debian
+        if ansible_facts['distribution'] == 'Debian'
+        else openlitespeed_service_name
+      }}
+
+- name: Validate OpenLiteSpeed systemd service name
+  ansible.builtin.assert:
+    that:
+      - _openlitespeed_effective_service_name | length > 0
+    fail_msg: OpenLiteSpeed systemd service name must not be empty.
+
 - name: Configure OpenLiteSpeed listeners
   ansible.builtin.include_tasks: configure.yml
 
 - name: Configure WebAdmin access and protect credential files
   ansible.builtin.include_tasks: security.yml
 
-- name: Gather installed service facts
-  ansible.builtin.service_facts:
-
-- name: Detect installed OpenLiteSpeed systemd service
-  ansible.builtin.set_fact:
-    _openlitespeed_detected_service_name: >-
-      {{
-        (
-          [
-            'lshttpd.service',
-            'lsws.service',
-            'lshttpd',
-            'lsws'
-          ]
-          | select('in', ansible_facts.services.keys() | list)
-          | list
-          | first
-          | default('')
-        )
-        | regex_replace('\\.service$', '')
-      }}
-
-- name: Use automatically detected OpenLiteSpeed service name
-  ansible.builtin.set_fact:
-    openlitespeed_service_name: >-
-      {{ _openlitespeed_detected_service_name }}
-  when: openlitespeed_service_name | default('') | trim | length == 0
-
-- name: Validate detected OpenLiteSpeed service
-  ansible.builtin.assert:
-    that:
-      - openlitespeed_service_name | default('') | trim | length > 0
-      - >-
-        openlitespeed_service_name in ansible_facts.services
-        or
-        (openlitespeed_service_name ~ '.service')
-        in ansible_facts.services
-    fail_msg: >-
-      Unable to find an installed OpenLiteSpeed systemd service.
-      Detected candidate:
-      {{ _openlitespeed_detected_service_name | default('none') }}.
-      Set openlitespeed_service_name explicitly if necessary.
-
 - name: Ensure OpenLiteSpeed service is enabled and started
   ansible.builtin.systemd:
-    name: "{{ openlitespeed_service_name }}"
+    name: "{{ _openlitespeed_effective_service_name }}"
     state: started
     enabled: true
 
 - name: Apply pending OpenLiteSpeed configuration changes
   ansible.builtin.meta: flush_handlers
 
-- name: Wait for OpenLiteSpeed HTTP listener on {{ openlitespeed_http_port }}
+- name: Wait for OpenLiteSpeed HTTP listener
   ansible.builtin.wait_for:
     host: "{{ openlitespeed_http_wait_host }}"
     port: "{{ openlitespeed_http_port }}"
     state: started
     timeout: 60
 
-- name: Wait for OpenLiteSpeed WebAdmin listener on {{ openlitespeed_admin_port }}
+- name: Wait for OpenLiteSpeed WebAdmin listener
   ansible.builtin.wait_for:
     host: "{{ openlitespeed_admin_wait_host }}"
     port: "{{ openlitespeed_admin_port }}"
