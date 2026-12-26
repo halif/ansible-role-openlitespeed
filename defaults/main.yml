@@ -1,10 +1,15 @@
 ---
-# WebAdmin console credentials (port 7080). An empty password means the role
-# will not modify the password at all. On a fresh installation, the package
-# automatically generates a random password and saves it to
-# /usr/local/lsws/adminpasswd (see README).
+# WebAdmin console credentials. An empty password leaves the package-generated
+# credentials unchanged. When provided, the role sets the password once and
+# records a root-only marker so later runs do not overwrite manual rotations.
 openlitespeed_admin_user: "admin"
 openlitespeed_admin_password: ""
+
+# WebAdmin Console access control (supported by OpenLiteSpeed >= 1.9.4).
+# The console is disabled by default. When enabled, a non-empty IP/CIDR
+# allowlist is mandatory; an empty enable_webadmin file would allow all IPs.
+openlitespeed_webadmin_enabled: false
+openlitespeed_webadmin_allowed_ips: []
 
 # List of LSPHP packages to install, for example:
 # ["lsphp84", "lsphp84-common", "lsphp84-mysql"]
