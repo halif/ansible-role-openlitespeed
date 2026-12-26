@@ -132,6 +132,11 @@ jobs:
             "molecule-plugins[docker]" \
             docker
 
+      - name: Install compatible Docker collection
+        run: |
+          ansible-galaxy collection install community.docker:4.8.11
+          ansible-galaxy collection list community.docker
+
       - name: Show Ansible version
         run: ansible --version
 
