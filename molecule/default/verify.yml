@@ -20,6 +20,7 @@
     - name: Inspect the OpenLiteSpeed server binary
       ansible.builtin.stat:
         path: /usr/local/lsws/bin/lshttpd
+        follow: true
       register: _openlitespeed_binary
 
     - name: Verify the OpenLiteSpeed server binary is installed and executable
@@ -30,6 +31,7 @@
           - _openlitespeed_binary.stat.executable | default(false)
         fail_msg: >-
           The OpenLiteSpeed server binary is missing or is not executable.
+          Expected an executable file at /usr/local/lsws/bin/lshttpd.
 
     - name: Inspect the default Example document root
       ansible.builtin.stat:
