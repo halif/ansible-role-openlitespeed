@@ -158,7 +158,8 @@
         body:
           userid: "{{ openlitespeed_admin_user }}"
           pass: "{{ openlitespeed_admin_password }}"
-        cookies: "{{ _openlitespeed_valid_login_page.cookies }}"
+        headers:
+          Cookie: "{{ _openlitespeed_valid_login_page.cookies_string | default('') }}"
         return_content: false
       register: _openlitespeed_valid_login
       no_log: true
@@ -185,7 +186,8 @@
         body:
           userid: "{{ openlitespeed_admin_user }}"
           pass: "definitely-wrong-molecule-password"
-        cookies: "{{ _openlitespeed_invalid_login_page.cookies }}"
+        headers:
+          Cookie: "{{ _openlitespeed_invalid_login_page.cookies_string | default('') }}"
         return_content: true
       register: _openlitespeed_invalid_login
       no_log: true
