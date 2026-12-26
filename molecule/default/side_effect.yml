@@ -1,0 +1,63 @@
+---
+- name: Simulate external OpenLiteSpeed changes
+  hosts: all
+  become: true
+  vars:
+    openlitespeed_admin_user: "admin"
+    openlitespeed_manual_rotated_password: "molecule-rotated-password"
+    openlitespeed_http_port: 18088
+    openlitespeed_drifted_http_port: 18089
+    openlitespeed_service_name: "lshttpd"
+
+  tasks:
+    - name: Inspect the role-managed WebAdmin password marker
+      ansible.builtin.stat:
+        path: /usr/local/lsws/admin/conf/.ansible_managed_password
+      register: _openlitespeed_password_marker
+
+    - name: Verify the password management marker exists before manual rotation
+      ansible.builtin.assert:
+        that:
+          - _openlitespeed_password_marker.stat.exists | default(false)
+          - _openlitespeed_password_marker.stat.pw_name == 'root'
+          - _openlitespeed_password_marker.stat.gr_name == 'root'
+          - _openlitespeed_password_marker.stat.mode == '0600'
+        fail_msg: >-
+          The role-managed WebAdmin password marker must exist with root-only
+          permissions before testing a manual password rotation.
+
+    - name: Rotate the WebAdmin password manually outside Ansible role management
+      ansible.builtin.command:
+        cmd: /usr/local/lsws/admin/misc/admpass.sh
+        stdin: "{{ openlitespeed_admin_user }}\n{{ openlitespeed_manual_rotated_password }}\n{{ openlitespeed_manual_rotated_password }}\n"
+      no_log: true
+      changed_when: true
+
+    - name: Simulate manual drift in the HTTP listener port
+      ansible.builtin.replace:
+        path: /usr/local/lsws/conf/httpd_config.conf
+        after: '(?m)^\s*listener\s+Default\s*\{'
+        before: '(?m)^\s*\}'
+        regexp: '(?m)^(\s*address\s+\S+:)18088(\s*)$'
+        replace: '\g<1>18089\g<2>'
+      register: _openlitespeed_listener_drift
+
+    - name: Ensure the HTTP listener drift simulation changed the configuration
+      ansible.builtin.assert:
+        that:
+          - _openlitespeed_listener_drift.changed
+        fail_msg: >-
+          Could not simulate HTTP listener drift. The expected configured
+          listener on port 18088 was not found.
+
+    - name: Restart OpenLiteSpeed after simulated manual changes
+      ansible.builtin.systemd:
+        name: "{{ openlitespeed_service_name }}"
+        state: restarted
+
+    - name: Wait for the temporarily drifted HTTP listener
+      ansible.builtin.wait_for:
+        host: 127.0.0.1
+        port: "{{ openlitespeed_drifted_http_port }}"
+        state: started
+        timeout: 30

@@ -8,6 +8,7 @@ on:
       - master
       - stage1/listener-configuration
       - stage2/security
+      - stage3/lifecycle-regression
   pull_request:
 
 jobs:

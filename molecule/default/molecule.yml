@@ -25,6 +25,8 @@ scenario:
     - create
     - converge
     - idempotence
+    - side_effect
+    - converge
     - verify
     - destroy
 
