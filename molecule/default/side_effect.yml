@@ -36,11 +36,11 @@
     - name: Simulate manual drift in the HTTP listener port
       ansible.builtin.replace:
         path: /usr/local/lsws/conf/httpd_config.conf
-        after: '(?m)^\s*listener\s+Default\s*\{'
-        before: '(?m)^\s*\}'
-        regexp: '(?m)^(\s*address\s+\S+:)18088(\s*)$'
+        after: '(?m:^\s*listener\s+Default\s*\{)'
+        before: '(?m:^\s*\})'
+        regexp: '^(\s*address\s+\S+:)\d+(\s*(?:#.*)?)$'
         replace: '\g<1>18089\g<2>'
-      register: _openlitespeed_listener_drift
+        backup: true
 
     - name: Ensure the HTTP listener drift simulation changed the configuration
       ansible.builtin.assert:
