@@ -23,9 +23,9 @@
 - name: Configure the HTTP listener port
   ansible.builtin.replace:
     path: /usr/local/lsws/conf/httpd_config.conf
-    after: '(?m)^\s*listener\s+Default\s*\{'
-    before: '(?m)^\s*\}'
-    regexp: '(?m)^(\s*address\s+\S+:)\d+(\s*(?:#.*)?)$'
+    after: '(?m:^\s*listener\s+Default\s*\{)'
+    before: '(?m:^\s*\})'
+    regexp: '^(\s*address\s+\S+:)\d+(\s*(?:#.*)?)$'
     replace: '\g<1>{{ openlitespeed_http_port }}\g<2>'
     backup: true
   notify: Restart OpenLiteSpeed
@@ -33,9 +33,9 @@
 - name: Configure the WebAdmin listener port
   ansible.builtin.replace:
     path: /usr/local/lsws/admin/conf/admin_config.conf
-    after: '(?m)^\s*listener\s+adminListener\s*\{'
-    before: '(?m)^\s*\}'
-    regexp: '(?m)^(\s*address\s+\S+:)\d+(\s*(?:#.*)?)$'
+    after: '(?m:^\s*listener\s+adminListener\s*\{)'
+    before: '(?m:^\s*\})'
+    regexp: '^(\s*address\s+\S+:)\d+(\s*(?:#.*)?)$'
     replace: '\g<1>{{ openlitespeed_admin_port }}\g<2>'
     backup: true
   notify: Restart OpenLiteSpeed
