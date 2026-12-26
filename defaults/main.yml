@@ -16,7 +16,9 @@ openlitespeed_webadmin_allowed_ips: []
 # Empty = PHP will not be installed at all.
 openlitespeed_php_packages: []
 
-openlitespeed_service_name: ""
+# OpenLiteSpeed systemd service names.
+openlitespeed_service_name: "lshttpd"
+openlitespeed_service_name_debian: "lsws"
 
 # Listener ports. The role updates the port while preserving each listener's
 # existing bind address and all other listener settings.

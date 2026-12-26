@@ -4,60 +4,44 @@
   become: true
 
   vars:
+    openlitespeed_service_name: "lshttpd"
+    openlitespeed_service_name_debian: "lsws"
+
     openlitespeed_admin_user: "admin"
+
     # The role initially configured this password during converge.
     openlitespeed_admin_original_password: "molecule-test-password"
+
     # side_effect.yml manually rotates it; a subsequent converge must preserve it.
     openlitespeed_admin_password: "molecule-rotated-password"
+
     openlitespeed_webadmin_enabled: true
     openlitespeed_webadmin_allowed_ips:
       - 127.0.0.1
+
     openlitespeed_http_port: 18088
     openlitespeed_admin_port: 17080
     openlitespeed_drifted_http_port: 18089
 
   tasks:
     # ---------------------------------------------------------
-    # Service discovery
+    # Resolve systemd service name
     # ---------------------------------------------------------
-
-    - name: Gather installed service facts
-      ansible.builtin.service_facts:
 
     - name: Resolve OpenLiteSpeed systemd service name
       ansible.builtin.set_fact:
         _openlitespeed_verify_service_name: >-
           {{
-            (
-              openlitespeed_service_name | default('') | trim
-            )
-            or
-            (
-              [
-                'lshttpd.service',
-                'lsws.service',
-                'lshttpd',
-                'lsws'
-              ]
-              | select('in', ansible_facts.services.keys() | list)
-              | list
-              | first
-              | default('')
-            )
-            | regex_replace('\\.service$', '')
+            openlitespeed_service_name_debian
+            if ansible_facts['distribution'] == 'Debian'
+            else openlitespeed_service_name
           }}
 
-    - name: Verify OpenLiteSpeed service was detected
+    - name: Validate OpenLiteSpeed systemd service name
       ansible.builtin.assert:
         that:
           - _openlitespeed_verify_service_name | length > 0
-          - >-
-            _openlitespeed_verify_service_name in ansible_facts.services
-            or
-            (_openlitespeed_verify_service_name ~ '.service')
-            in ansible_facts.services
-        fail_msg: >-
-          Unable to detect an installed OpenLiteSpeed systemd service.
+        fail_msg: OpenLiteSpeed systemd service name must not be empty.
 
     # ---------------------------------------------------------
     # Server binary

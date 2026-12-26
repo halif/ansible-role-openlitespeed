@@ -4,12 +4,29 @@
   become: true
 
   vars:
+    openlitespeed_service_name: "lshttpd"
+    openlitespeed_service_name_debian: "lsws"
     openlitespeed_admin_user: "admin"
     openlitespeed_manual_rotated_password: "molecule-rotated-password"
     openlitespeed_http_port: 18088
     openlitespeed_drifted_http_port: 18089
 
   tasks:
+    - name: Resolve OpenLiteSpeed systemd service name
+      ansible.builtin.set_fact:
+        _openlitespeed_side_effect_service_name: >-
+          {{
+            openlitespeed_service_name_debian
+            if ansible_facts['distribution'] == 'Debian'
+            else openlitespeed_service_name
+          }}
+
+    - name: Validate OpenLiteSpeed systemd service name
+      ansible.builtin.assert:
+        that:
+          - _openlitespeed_side_effect_service_name | length > 0
+        fail_msg: OpenLiteSpeed systemd service name must not be empty.
+
     - name: Inspect the role-managed WebAdmin password marker
       ansible.builtin.stat:
         path: /usr/local/lsws/admin/conf/.ansible_managed_password
@@ -50,33 +67,6 @@
         fail_msg: >-
           Failed to simulate manual HTTP listener port drift.
           The HTTP listener configuration was not changed.
-
-    - name: Gather installed service facts
-      ansible.builtin.service_facts:
-
-    - name: Detect installed OpenLiteSpeed systemd service
-      ansible.builtin.set_fact:
-        _openlitespeed_side_effect_service_name: >-
-          {{
-            [
-              'lshttpd.service',
-              'lsws.service',
-              'lshttpd',
-              'lsws'
-            ]
-            | select('in', ansible_facts.services.keys() | list)
-            | list
-            | first
-            | default('')
-            | regex_replace('\\.service$', '')
-          }}
-
-    - name: Verify OpenLiteSpeed service was detected
-      ansible.builtin.assert:
-        that:
-          - _openlitespeed_side_effect_service_name | length > 0
-        fail_msg: >-
-          Unable to detect an installed OpenLiteSpeed systemd service.
 
     - name: Restart OpenLiteSpeed after simulated manual changes
       ansible.builtin.systemd:

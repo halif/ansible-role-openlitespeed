@@ -9,5 +9,5 @@
 
 - name: Restart OpenLiteSpeed
   ansible.builtin.systemd:
-    name: "{{ openlitespeed_service_name }}"
+    name: "{{ _openlitespeed_effective_service_name }}"
     state: restarted
