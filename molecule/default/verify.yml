@@ -2,8 +2,8 @@
 - name: Verify OpenLiteSpeed
   hosts: all
   become: true
+
   vars:
-    openlitespeed_service_name: "lshttpd"
     openlitespeed_admin_user: "admin"
     # The role initially configured this password during converge.
     openlitespeed_admin_original_password: "molecule-test-password"
@@ -17,6 +17,52 @@
     openlitespeed_drifted_http_port: 18089
 
   tasks:
+    # ---------------------------------------------------------
+    # Service discovery
+    # ---------------------------------------------------------
+
+    - name: Gather installed service facts
+      ansible.builtin.service_facts:
+
+    - name: Resolve OpenLiteSpeed systemd service name
+      ansible.builtin.set_fact:
+        _openlitespeed_verify_service_name: >-
+          {{
+            (
+              openlitespeed_service_name | default('') | trim
+            )
+            or
+            (
+              [
+                'lshttpd.service',
+                'lsws.service',
+                'lshttpd',
+                'lsws'
+              ]
+              | select('in', ansible_facts.services.keys() | list)
+              | list
+              | first
+              | default('')
+            )
+            | regex_replace('\\.service$', '')
+          }}
+
+    - name: Verify OpenLiteSpeed service was detected
+      ansible.builtin.assert:
+        that:
+          - _openlitespeed_verify_service_name | length > 0
+          - >-
+            _openlitespeed_verify_service_name in ansible_facts.services
+            or
+            (_openlitespeed_verify_service_name ~ '.service')
+            in ansible_facts.services
+        fail_msg: >-
+          Unable to detect an installed OpenLiteSpeed systemd service.
+
+    # ---------------------------------------------------------
+    # Server binary
+    # ---------------------------------------------------------
+
     - name: Inspect the OpenLiteSpeed server binary
       ansible.builtin.stat:
         path: /usr/local/lsws/bin/lshttpd
@@ -32,6 +78,10 @@
         fail_msg: >-
           The OpenLiteSpeed server binary is missing or is not executable.
           Expected an executable file at /usr/local/lsws/bin/lshttpd.
+
+    # ---------------------------------------------------------
+    # Document root
+    # ---------------------------------------------------------
 
     - name: Inspect the default Example document root
       ansible.builtin.stat:
@@ -56,9 +106,13 @@
           GID:
           {{ _openlitespeed_example_docroot.stat.gid | default('unknown') }}.
 
+    # ---------------------------------------------------------
+    # Systemd
+    # ---------------------------------------------------------
+
     - name: Check that the OpenLiteSpeed service is active
       ansible.builtin.systemd:
-        name: "{{ openlitespeed_service_name }}"
+        name: "{{ _openlitespeed_verify_service_name }}"
       register: _openlitespeed_service
       until: _openlitespeed_service.status.ActiveState == 'active'
       retries: 12
@@ -69,7 +123,7 @@
         argv:
           - systemctl
           - is-enabled
-          - "{{ openlitespeed_service_name }}"
+          - "{{ _openlitespeed_verify_service_name }}"
       register: _openlitespeed_service_enabled
       changed_when: false
       failed_when: false
@@ -83,10 +137,18 @@
           systemctl is-enabled returned:
           {{ _openlitespeed_service_enabled.stdout | default('no output') }}.
 
+    # ---------------------------------------------------------
+    # Configuration syntax
+    # ---------------------------------------------------------
+
     - name: Validate OpenLiteSpeed configuration syntax
       ansible.builtin.command:
         cmd: /usr/local/lsws/bin/openlitespeed -t
       changed_when: false
+
+    # ---------------------------------------------------------
+    # Listener configuration
+    # ---------------------------------------------------------
 
     - name: Read the HTTP listener configuration
       ansible.builtin.slurp:
@@ -149,6 +211,10 @@
         status_code: 200
         return_content: false
 
+    # ---------------------------------------------------------
+    # WebAdmin access control
+    # ---------------------------------------------------------
+
     - name: Inspect the WebAdmin enable file
       ansible.builtin.stat:
         path: /usr/local/lsws/admin/conf/enable_webadmin
@@ -181,6 +247,10 @@
         follow_redirects: none
         status_code: 403
         return_content: false
+
+    # ---------------------------------------------------------
+    # WebAdmin authentication
+    # ---------------------------------------------------------
 
     - name: Fetch the WebAdmin login page for the rotated-password session
       ansible.builtin.uri:
@@ -246,6 +316,10 @@
         fail_msg: >-
           The original WebAdmin password was still accepted or the expected
           invalid-credentials response was not returned after manual rotation.
+
+    # ---------------------------------------------------------
+    # Credential file permissions
+    # ---------------------------------------------------------
 
     - name: Inspect the generated WebAdmin password file
       ansible.builtin.stat:

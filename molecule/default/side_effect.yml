@@ -2,12 +2,12 @@
 - name: Simulate external OpenLiteSpeed changes
   hosts: all
   become: true
+
   vars:
     openlitespeed_admin_user: "admin"
     openlitespeed_manual_rotated_password: "molecule-rotated-password"
     openlitespeed_http_port: 18088
     openlitespeed_drifted_http_port: 18089
-    openlitespeed_service_name: "lshttpd"
 
   tasks:
     - name: Inspect the role-managed WebAdmin password marker
@@ -51,9 +51,36 @@
           Failed to simulate manual HTTP listener port drift.
           The HTTP listener configuration was not changed.
 
+    - name: Gather installed service facts
+      ansible.builtin.service_facts:
+
+    - name: Detect installed OpenLiteSpeed systemd service
+      ansible.builtin.set_fact:
+        _openlitespeed_side_effect_service_name: >-
+          {{
+            [
+              'lshttpd.service',
+              'lsws.service',
+              'lshttpd',
+              'lsws'
+            ]
+            | select('in', ansible_facts.services.keys() | list)
+            | list
+            | first
+            | default('')
+            | regex_replace('\\.service$', '')
+          }}
+
+    - name: Verify OpenLiteSpeed service was detected
+      ansible.builtin.assert:
+        that:
+          - _openlitespeed_side_effect_service_name | length > 0
+        fail_msg: >-
+          Unable to detect an installed OpenLiteSpeed systemd service.
+
     - name: Restart OpenLiteSpeed after simulated manual changes
       ansible.builtin.systemd:
-        name: "{{ openlitespeed_service_name }}"
+        name: "{{ _openlitespeed_side_effect_service_name }}"
         state: restarted
 
     - name: Wait for the temporarily drifted HTTP listener
