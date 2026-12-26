@@ -9,6 +9,7 @@ on:
       - stage1/listener-configuration
       - stage2/security
       - stage3/lifecycle-regression
+      - stage4/platform-matrix
   pull_request:
 
 jobs:
@@ -32,15 +33,15 @@ jobs:
       - name: Run ansible-lint
         run: ansible-lint
 
-  molecule-ubuntu:
+  molecule-ubuntu2204:
     name: Molecule / Ubuntu 22.04
     needs: lint
     runs-on: ubuntu-latest
-
     env:
       OLS_TEST_PLATFORM: ubuntu2204-ols
       OLS_TEST_IMAGE: geerlingguy/docker-ubuntu2204-ansible:latest
       OLS_TEST_INIT: /sbin/init
+      OLS_TEST_PYTHON_INTERPRETER: auto_silent
 
     steps:
       - uses: actions/checkout@v4
@@ -55,15 +56,84 @@ jobs:
       - name: Run Molecule tests
         run: molecule test
 
-  molecule-rocky:
+  molecule-ubuntu2404:
+    name: Molecule / Ubuntu 24.04
+    needs: lint
+    runs-on: ubuntu-latest
+    env:
+      OLS_TEST_PLATFORM: ubuntu2404-ols
+      OLS_TEST_IMAGE: geerlingguy/docker-ubuntu2404-ansible:latest
+      OLS_TEST_INIT: /lib/systemd/systemd
+      OLS_TEST_PYTHON_INTERPRETER: auto_silent
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: pip install ansible molecule "molecule-plugins[docker]" docker
+
+      - name: Run Molecule tests
+        run: molecule test
+
+  molecule-debian12:
+    name: Molecule / Debian 12
+    needs: lint
+    runs-on: ubuntu-latest
+    env:
+      OLS_TEST_PLATFORM: debian12-ols
+      OLS_TEST_IMAGE: geerlingguy/docker-debian12-ansible:latest
+      OLS_TEST_INIT: /lib/systemd/systemd
+      OLS_TEST_PYTHON_INTERPRETER: auto_silent
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: pip install ansible molecule "molecule-plugins[docker]" docker
+
+      - name: Run Molecule tests
+        run: molecule test
+
+  molecule-rocky8:
+    name: Molecule / Rocky Linux 8
+    needs: lint
+    runs-on: ubuntu-latest
+    env:
+      OLS_TEST_PLATFORM: rockylinux8-ols
+      OLS_TEST_IMAGE: geerlingguy/docker-rockylinux8-ansible:latest
+      OLS_TEST_INIT: /usr/lib/systemd/systemd
+      OLS_TEST_PYTHON_INTERPRETER: /usr/bin/python3.9
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: pip install ansible molecule "molecule-plugins[docker]" docker
+
+      - name: Run Molecule tests
+        run: molecule test
+
+  molecule-rocky9:
     name: Molecule / Rocky Linux 9
     needs: lint
     runs-on: ubuntu-latest
-
     env:
       OLS_TEST_PLATFORM: rockylinux9-ols
       OLS_TEST_IMAGE: geerlingguy/docker-rockylinux9-ansible:latest
       OLS_TEST_INIT: /usr/sbin/init
+      OLS_TEST_PYTHON_INTERPRETER: auto_silent
 
     steps:
       - uses: actions/checkout@v4
