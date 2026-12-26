@@ -41,14 +41,15 @@
         regexp: '^(\s*address\s+\S+:)\d+(\s*(?:#.*)?)$'
         replace: '\g<1>18089\g<2>'
         backup: true
+      register: _openlitespeed_listener_drift
 
     - name: Ensure the HTTP listener drift simulation changed the configuration
       ansible.builtin.assert:
         that:
-          - _openlitespeed_listener_drift.changed
+          - _openlitespeed_listener_drift.changed | bool
         fail_msg: >-
-          Could not simulate HTTP listener drift. The expected configured
-          listener on port 18088 was not found.
+          Failed to simulate manual HTTP listener port drift.
+          The HTTP listener configuration was not changed.
 
     - name: Restart OpenLiteSpeed after simulated manual changes
       ansible.builtin.systemd:
