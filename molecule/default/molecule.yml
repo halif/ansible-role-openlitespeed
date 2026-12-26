@@ -18,11 +18,13 @@ provisioner:
     group_vars:
       all:
         ansible_user: "root"
+        ansible_python_interpreter: "${OLS_TEST_PYTHON_INTERPRETER:-auto_silent}"
 
 scenario:
   test_sequence:
     - destroy
     - create
+    - prepare
     - converge
     - idempotence
     - side_effect
