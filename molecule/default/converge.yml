@@ -3,7 +3,11 @@
   hosts: all
   become: true
   vars:
+    openlitespeed_admin_user: "admin"
     openlitespeed_admin_password: "molecule-test-password"
+    openlitespeed_webadmin_enabled: true
+    openlitespeed_webadmin_allowed_ips:
+      - 127.0.0.1
     # Use non-default ports to prove that the role changes the actual listeners.
     openlitespeed_http_port: 18088
     openlitespeed_admin_port: 17080
