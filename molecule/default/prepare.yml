@@ -1,0 +1,72 @@
+---
+- name: Prepare Molecule test platform
+  hosts: all
+  become: true
+  gather_facts: false
+  tasks:
+    - name: Configure direct Rocky Linux repositories for Molecule
+      ansible.builtin.raw: |
+        set -eu
+        . /etc/os-release
+
+        if [ "${ID:-}" != "rocky" ]; then
+          exit 0
+        fi
+
+        major="${VERSION_ID%%.*}"
+
+        case "$major" in
+          8)
+            optional_repo="powertools"
+            optional_repo_path="PowerTools"
+            ;;
+          9)
+            optional_repo="crb"
+            optional_repo_path="CRB"
+            ;;
+          *)
+            exit 0
+            ;;
+        esac
+
+        configure_repo() {
+          repo_id="$1"
+          repo_path="$2"
+          required="${3:-yes}"
+
+          repo_url="https://dl.rockylinux.org/pub/rocky/${major}/${repo_path}/\$basearch/os/"
+          found=0
+
+          for repo_file in /etc/yum.repos.d/*.repo; do
+            [ -f "$repo_file" ] || continue
+
+            if grep -Eq "^\[$repo_id\][[:space:]]*$" "$repo_file"; then
+              sed -i -E "
+                /^\[$repo_id\][[:space:]]*$/,/^\[/ {
+                  s|^[[:space:]]*metalink[[:space:]]*=.*|# metalink disabled for Molecule CI|
+                  s|^[[:space:]]*mirrorlist[[:space:]]*=.*|# mirrorlist disabled for Molecule CI|
+                  s|^[[:space:]]*#?[[:space:]]*baseurl[[:space:]]*=.*|baseurl=${repo_url}|
+                }
+              " "$repo_file"
+
+              if grep -Fq "baseurl=$repo_url" "$repo_file"; then
+                found=1
+              fi
+            fi
+          done
+
+          if [ "$required" = "yes" ] && [ "$found" -ne 1 ]; then
+            echo "Required Rocky Linux repository [$repo_id] was not found or updated." >&2
+            exit 1
+          fi
+        }
+
+        configure_repo baseos BaseOS
+        configure_repo appstream AppStream
+        configure_repo extras extras
+        configure_repo "$optional_repo" "$optional_repo_path" no
+
+        dnf clean all
+
+        echo "Rocky Linux ${major} direct repositories configured."
+      changed_when: false

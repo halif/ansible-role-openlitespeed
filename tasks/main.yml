@@ -14,6 +14,21 @@
 - name: Include OpenLiteSpeed package installation
   ansible.builtin.include_tasks: install.yml
 
+- name: Resolve OpenLiteSpeed systemd service name
+  ansible.builtin.set_fact:
+    _openlitespeed_effective_service_name: >-
+      {{
+        openlitespeed_service_name_debian
+        if ansible_facts['distribution'] == 'Debian'
+        else openlitespeed_service_name
+      }}
+
+- name: Validate OpenLiteSpeed systemd service name
+  ansible.builtin.assert:
+    that:
+      - _openlitespeed_effective_service_name | length > 0
+    fail_msg: OpenLiteSpeed systemd service name must not be empty.
+
 - name: Configure OpenLiteSpeed listeners
   ansible.builtin.include_tasks: configure.yml
 
@@ -22,21 +37,21 @@
 
 - name: Ensure OpenLiteSpeed service is enabled and started
   ansible.builtin.systemd:
-    name: "{{ openlitespeed_service_name }}"
+    name: "{{ _openlitespeed_effective_service_name }}"
     state: started
     enabled: true
 
 - name: Apply pending OpenLiteSpeed configuration changes
   ansible.builtin.meta: flush_handlers
 
-- name: Wait for OpenLiteSpeed HTTP listener on {{ openlitespeed_http_port }}
+- name: Wait for OpenLiteSpeed HTTP listener
   ansible.builtin.wait_for:
     host: "{{ openlitespeed_http_wait_host }}"
     port: "{{ openlitespeed_http_port }}"
     state: started
     timeout: 60
 
-- name: Wait for OpenLiteSpeed WebAdmin listener on {{ openlitespeed_admin_port }}
+- name: Wait for OpenLiteSpeed WebAdmin listener
   ansible.builtin.wait_for:
     host: "{{ openlitespeed_admin_wait_host }}"
     port: "{{ openlitespeed_admin_port }}"

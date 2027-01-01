@@ -2,14 +2,31 @@
 - name: Simulate external OpenLiteSpeed changes
   hosts: all
   become: true
+
   vars:
+    openlitespeed_service_name: "lshttpd"
+    openlitespeed_service_name_debian: "lsws"
     openlitespeed_admin_user: "admin"
     openlitespeed_manual_rotated_password: "molecule-rotated-password"
     openlitespeed_http_port: 18088
     openlitespeed_drifted_http_port: 18089
-    openlitespeed_service_name: "lshttpd"
 
   tasks:
+    - name: Resolve OpenLiteSpeed systemd service name
+      ansible.builtin.set_fact:
+        _openlitespeed_side_effect_service_name: >-
+          {{
+            openlitespeed_service_name_debian
+            if ansible_facts['distribution'] == 'Debian'
+            else openlitespeed_service_name
+          }}
+
+    - name: Validate OpenLiteSpeed systemd service name
+      ansible.builtin.assert:
+        that:
+          - _openlitespeed_side_effect_service_name | length > 0
+        fail_msg: OpenLiteSpeed systemd service name must not be empty.
+
     - name: Inspect the role-managed WebAdmin password marker
       ansible.builtin.stat:
         path: /usr/local/lsws/admin/conf/.ansible_managed_password
@@ -36,23 +53,24 @@
     - name: Simulate manual drift in the HTTP listener port
       ansible.builtin.replace:
         path: /usr/local/lsws/conf/httpd_config.conf
-        after: '(?m)^\s*listener\s+Default\s*\{'
-        before: '(?m)^\s*\}'
-        regexp: '(?m)^(\s*address\s+\S+:)18088(\s*)$'
+        after: '(?m:^\s*listener\s+Default\s*\{)'
+        before: '(?m:^\s*\})'
+        regexp: '^(\s*address\s+\S+:)\d+(\s*(?:#.*)?)$'
         replace: '\g<1>18089\g<2>'
+        backup: true
       register: _openlitespeed_listener_drift
 
     - name: Ensure the HTTP listener drift simulation changed the configuration
       ansible.builtin.assert:
         that:
-          - _openlitespeed_listener_drift.changed
+          - _openlitespeed_listener_drift.changed | bool
         fail_msg: >-
-          Could not simulate HTTP listener drift. The expected configured
-          listener on port 18088 was not found.
+          Failed to simulate manual HTTP listener port drift.
+          The HTTP listener configuration was not changed.
 
     - name: Restart OpenLiteSpeed after simulated manual changes
       ansible.builtin.systemd:
-        name: "{{ openlitespeed_service_name }}"
+        name: "{{ _openlitespeed_side_effect_service_name }}"
         state: restarted
 
     - name: Wait for the temporarily drifted HTTP listener
