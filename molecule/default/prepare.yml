@@ -4,49 +4,69 @@
   become: true
   gather_facts: false
   tasks:
-    - name: Configure direct Rocky Linux 8 repositories for Molecule
+    - name: Configure direct Rocky Linux repositories for Molecule
       ansible.builtin.raw: |
         set -eu
         . /etc/os-release
 
-        if [ "${ID:-}" = "rocky" ] && [ "${VERSION_ID%%.*}" = "8" ]; then
+        if [ "${ID:-}" != "rocky" ]; then
+          exit 0
+        fi
+
+        major="${VERSION_ID%%.*}"
+
+        case "$major" in
+          8)
+            optional_repo="powertools"
+            optional_repo_path="PowerTools"
+            ;;
+          9)
+            optional_repo="crb"
+            optional_repo_path="CRB"
+            ;;
+          *)
+            exit 0
+            ;;
+        esac
+
+        configure_repo() {
+          repo_id="$1"
+          repo_path="$2"
+          required="${3:-yes}"
+
+          repo_url="https://dl.rockylinux.org/pub/rocky/${major}/${repo_path}/\$basearch/os/"
+          found=0
+
           for repo_file in /etc/yum.repos.d/*.repo; do
             [ -f "$repo_file" ] || continue
 
-            sed -i -E '
-              /^\[baseos\]$/,/^\[/ {
-                s|^[[:space:]]*metalink[[:space:]]*=.*|# metalink disabled for Molecule CI|
-                s|^[[:space:]]*mirrorlist[[:space:]]*=.*|# mirrorlist disabled for Molecule CI|
-                s|^[[:space:]]*#?[[:space:]]*baseurl[[:space:]]*=.*|baseurl=https://dl.rockylinux.org/pub/rocky/8/BaseOS/$basearch/os/|
-              }
+            if grep -Eq "^\[$repo_id\][[:space:]]*$" "$repo_file"; then
+              sed -i -E "
+                /^\[$repo_id\][[:space:]]*$/,/^\[/ {
+                  s|^[[:space:]]*metalink[[:space:]]*=.*|# metalink disabled for Molecule CI|
+                  s|^[[:space:]]*mirrorlist[[:space:]]*=.*|# mirrorlist disabled for Molecule CI|
+                  s|^[[:space:]]*#?[[:space:]]*baseurl[[:space:]]*=.*|baseurl=${repo_url}|
+                }
+              " "$repo_file"
 
-              /^\[appstream\]$/,/^\[/ {
-                s|^[[:space:]]*metalink[[:space:]]*=.*|# metalink disabled for Molecule CI|
-                s|^[[:space:]]*mirrorlist[[:space:]]*=.*|# mirrorlist disabled for Molecule CI|
-                s|^[[:space:]]*#?[[:space:]]*baseurl[[:space:]]*=.*|baseurl=https://dl.rockylinux.org/pub/rocky/8/AppStream/$basearch/os/|
-              }
-
-              /^\[extras\]$/,/^\[/ {
-                s|^[[:space:]]*metalink[[:space:]]*=.*|# metalink disabled for Molecule CI|
-                s|^[[:space:]]*mirrorlist[[:space:]]*=.*|# mirrorlist disabled for Molecule CI|
-                s|^[[:space:]]*#?[[:space:]]*baseurl[[:space:]]*=.*|baseurl=https://dl.rockylinux.org/pub/rocky/8/extras/$basearch/os/|
-              }
-
-              /^\[powertools\]$/,/^\[/ {
-                s|^[[:space:]]*metalink[[:space:]]*=.*|# metalink disabled for Molecule CI|
-                s|^[[:space:]]*mirrorlist[[:space:]]*=.*|# mirrorlist disabled for Molecule CI|
-                s|^[[:space:]]*#?[[:space:]]*baseurl[[:space:]]*=.*|baseurl=https://dl.rockylinux.org/pub/rocky/8/PowerTools/$basearch/os/|
-              }
-            ' "$repo_file"
+              if grep -Fq "baseurl=$repo_url" "$repo_file"; then
+                found=1
+              fi
+            fi
           done
 
-          grep -R -Fq 'baseurl=https://dl.rockylinux.org/pub/rocky/8/BaseOS/$basearch/os/' /etc/yum.repos.d/
-          grep -R -Fq 'baseurl=https://dl.rockylinux.org/pub/rocky/8/AppStream/$basearch/os/' /etc/yum.repos.d/
-          grep -R -Fq 'baseurl=https://dl.rockylinux.org/pub/rocky/8/extras/$basearch/os/' /etc/yum.repos.d/
-          grep -R -Fq 'baseurl=https://dl.rockylinux.org/pub/rocky/8/PowerTools/$basearch/os/' /etc/yum.repos.d/
+          if [ "$required" = "yes" ] && [ "$found" -ne 1 ]; then
+            echo "Required Rocky Linux repository [$repo_id] was not found or updated." >&2
+            exit 1
+          fi
+        }
 
-          dnf clean all
+        configure_repo baseos BaseOS
+        configure_repo appstream AppStream
+        configure_repo extras extras
+        configure_repo "$optional_repo" "$optional_repo_path" no
 
-          echo "Rocky Linux 8 direct repositories configured."
-        fi
+        dnf clean all
+
+        echo "Rocky Linux ${major} direct repositories configured."
       changed_when: false
