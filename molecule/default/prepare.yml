@@ -4,15 +4,42 @@
   become: true
   gather_facts: false
   tasks:
-    - name: Install Python 3.9 for current Ansible on Rocky Linux 8
+    - name: Configure direct Rocky Linux 8 repositories for Molecule
       ansible.builtin.raw: |
         set -eu
         . /etc/os-release
+
         if [ "${ID:-}" = "rocky" ] && [ "${VERSION_ID%%.*}" = "8" ]; then
-          if ! command -v python3.9 >/dev/null 2>&1; then
-            dnf -y module enable python39
-            dnf -y install python39
-          fi
-          /usr/bin/python3.9 --version
+          for repo_file in /etc/yum.repos.d/*.repo; do
+            [ -f "$repo_file" ] || continue
+
+            sed -i -E '
+              /^\[baseos\]$/,/^\[/ {
+                s|^[[:space:]]*metalink=.*|# metalink disabled for Molecule CI|
+                s|^[[:space:]]*mirrorlist=.*|# mirrorlist disabled for Molecule CI|
+                s|^[[:space:]]*#?[[:space:]]*baseurl=.*|baseurl=https://dl.rockylinux.org/pub/rocky/8/BaseOS/$basearch/os/|
+              }
+
+              /^\[appstream\]$/,/^\[/ {
+                s|^[[:space:]]*metalink=.*|# metalink disabled for Molecule CI|
+                s|^[[:space:]]*mirrorlist=.*|# mirrorlist disabled for Molecule CI|
+                s|^[[:space:]]*#?[[:space:]]*baseurl=.*|baseurl=https://dl.rockylinux.org/pub/rocky/8/AppStream/$basearch/os/|
+              }
+
+              /^\[extras\]$/,/^\[/ {
+                s|^[[:space:]]*metalink=.*|# metalink disabled for Molecule CI|
+                s|^[[:space:]]*mirrorlist=.*|# mirrorlist disabled for Molecule CI|
+                s|^[[:space:]]*#?[[:space:]]*baseurl=.*|baseurl=https://dl.rockylinux.org/pub/rocky/8/extras/$basearch/os/|
+              }
+            ' "$repo_file"
+          done
+
+          grep -R -Fq 'baseurl=https://dl.rockylinux.org/pub/rocky/8/BaseOS/$basearch/os/' /etc/yum.repos.d/
+          grep -R -Fq 'baseurl=https://dl.rockylinux.org/pub/rocky/8/AppStream/$basearch/os/' /etc/yum.repos.d/
+          grep -R -Fq 'baseurl=https://dl.rockylinux.org/pub/rocky/8/extras/$basearch/os/' /etc/yum.repos.d/
+
+          dnf clean all
+
+          echo "Rocky Linux 8 direct repositories configured."
         fi
       changed_when: false
