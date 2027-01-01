@@ -15,21 +15,27 @@
 
             sed -i -E '
               /^\[baseos\]$/,/^\[/ {
-                s|^[[:space:]]*metalink=.*|# metalink disabled for Molecule CI|
-                s|^[[:space:]]*mirrorlist=.*|# mirrorlist disabled for Molecule CI|
-                s|^[[:space:]]*#?[[:space:]]*baseurl=.*|baseurl=https://dl.rockylinux.org/pub/rocky/8/BaseOS/$basearch/os/|
+                s|^[[:space:]]*metalink[[:space:]]*=.*|# metalink disabled for Molecule CI|
+                s|^[[:space:]]*mirrorlist[[:space:]]*=.*|# mirrorlist disabled for Molecule CI|
+                s|^[[:space:]]*#?[[:space:]]*baseurl[[:space:]]*=.*|baseurl=https://dl.rockylinux.org/pub/rocky/8/BaseOS/$basearch/os/|
               }
 
               /^\[appstream\]$/,/^\[/ {
-                s|^[[:space:]]*metalink=.*|# metalink disabled for Molecule CI|
-                s|^[[:space:]]*mirrorlist=.*|# mirrorlist disabled for Molecule CI|
-                s|^[[:space:]]*#?[[:space:]]*baseurl=.*|baseurl=https://dl.rockylinux.org/pub/rocky/8/AppStream/$basearch/os/|
+                s|^[[:space:]]*metalink[[:space:]]*=.*|# metalink disabled for Molecule CI|
+                s|^[[:space:]]*mirrorlist[[:space:]]*=.*|# mirrorlist disabled for Molecule CI|
+                s|^[[:space:]]*#?[[:space:]]*baseurl[[:space:]]*=.*|baseurl=https://dl.rockylinux.org/pub/rocky/8/AppStream/$basearch/os/|
               }
 
               /^\[extras\]$/,/^\[/ {
-                s|^[[:space:]]*metalink=.*|# metalink disabled for Molecule CI|
-                s|^[[:space:]]*mirrorlist=.*|# mirrorlist disabled for Molecule CI|
-                s|^[[:space:]]*#?[[:space:]]*baseurl=.*|baseurl=https://dl.rockylinux.org/pub/rocky/8/extras/$basearch/os/|
+                s|^[[:space:]]*metalink[[:space:]]*=.*|# metalink disabled for Molecule CI|
+                s|^[[:space:]]*mirrorlist[[:space:]]*=.*|# mirrorlist disabled for Molecule CI|
+                s|^[[:space:]]*#?[[:space:]]*baseurl[[:space:]]*=.*|baseurl=https://dl.rockylinux.org/pub/rocky/8/extras/$basearch/os/|
+              }
+
+              /^\[powertools\]$/,/^\[/ {
+                s|^[[:space:]]*metalink[[:space:]]*=.*|# metalink disabled for Molecule CI|
+                s|^[[:space:]]*mirrorlist[[:space:]]*=.*|# mirrorlist disabled for Molecule CI|
+                s|^[[:space:]]*#?[[:space:]]*baseurl[[:space:]]*=.*|baseurl=https://dl.rockylinux.org/pub/rocky/8/PowerTools/$basearch/os/|
               }
             ' "$repo_file"
           done
@@ -37,6 +43,7 @@
           grep -R -Fq 'baseurl=https://dl.rockylinux.org/pub/rocky/8/BaseOS/$basearch/os/' /etc/yum.repos.d/
           grep -R -Fq 'baseurl=https://dl.rockylinux.org/pub/rocky/8/AppStream/$basearch/os/' /etc/yum.repos.d/
           grep -R -Fq 'baseurl=https://dl.rockylinux.org/pub/rocky/8/extras/$basearch/os/' /etc/yum.repos.d/
+          grep -R -Fq 'baseurl=https://dl.rockylinux.org/pub/rocky/8/PowerTools/$basearch/os/' /etc/yum.repos.d/
 
           dnf clean all
 
