@@ -1,106 +1,259 @@
 # ansible-role-openlitespeed
 
-An Ansible role for installing and configuring the [OpenLiteSpeed](https://openlitespeed.org/) web server — an open source, event-driven alternative to Apache, built for high performance under load.
+An Ansible role for installing and configuring the
+[OpenLiteSpeed](https://openlitespeed.org/) web server.
 
-## What it does
+The role installs OpenLiteSpeed from the official LiteSpeed repository,
+configures HTTP and WebAdmin listeners, manages WebAdmin access controls,
+and protects administrator credentials.
 
-1. Adds the official LiteSpeed repository via the universal bootstrap script (`repo.litespeed.sh`), which auto-detects the OS family.
-2. Installs `openlitespeed` and, optionally, LSPHP packages.
-3. Configures the default HTTP listener and the WebAdmin listener from Ansible variables while preserving existing bind addresses and other listener settings.
-4. Controls WebAdmin Console availability and restricts access to an explicit IP/CIDR allowlist.
-5. Sets an optional WebAdmin password without exposing it in Ansible output, and protects credential files with restrictive permissions.
-6. Validates the OpenLiteSpeed configuration, enables and starts the `lshttpd` systemd service, and waits for both listeners.
+## Features
+
+1. Installs OpenLiteSpeed using the official LiteSpeed repository.
+2. Optionally installs LSPHP packages.
+3. Configures HTTP and WebAdmin listener ports while preserving existing
+   bind addresses and other listener settings.
+4. Validates the OpenLiteSpeed configuration syntax.
+5. Enables and starts the systemd service.
+6. Uses the appropriate systemd service name:
+   - `lshttpd` on Ubuntu and RHEL-compatible distributions.
+   - `lsws` on Debian.
+7. Enables or disables the WebAdmin Console.
+8. Restricts WebAdmin access using an explicit IP/CIDR allowlist.
+9. Configures the WebAdmin password once and preserves subsequent manual
+   password changes.
+10. Applies restrictive permissions to administrator credential files.
 
 ## Requirements
 
-- Ansible >= 2.14
-- Target OS: Ubuntu 22.04/24.04, Debian 11/12, RHEL/Rocky/Alma 8/9 (systemd)
-- Internet access on the target host (to install the package)
-- OpenLiteSpeed >= 1.9.4 for native WebAdmin enable/disable and IP allowlist management
+- Ansible >= 2.14.
+- A systemd-based target system.
+- Internet access from the target host to download packages and the
+  LiteSpeed repository bootstrap script.
+- OpenLiteSpeed >= 1.9.4 for WebAdmin enable/disable and IP allowlist
+  management.
 
-**Not supported:** openSUSE / SUSE — it is not in OpenLiteSpeed's supported repository-install list, and the repository bootstrap script is built for apt/yum-based systems.
+### Supported platforms
+
+The role metadata declares support for:
+
+- Ubuntu 22.04 and 24.04.
+- Debian 11 and 12.
+- RHEL-compatible distributions, versions 8 and 9
+  (including Rocky Linux and AlmaLinux).
+
+The current GitHub Actions Molecule matrix tests:
+
+- Ubuntu 22.04
+- Ubuntu 24.04
+- Debian 12
+- Rocky Linux 8
+- Rocky Linux 9
+
+Debian 11 is declared in the role metadata but is not currently included
+in the automated Molecule matrix.
+
+openSUSE and SUSE Linux Enterprise are not currently supported.
+
+## Installation
+
+Install the role from Ansible Galaxy:
+
+```bash
+ansible-galaxy role install halif.openlitespeed
+```
 
 ## Role Variables
 
-See the full list with defaults in [`defaults/main.yml`](defaults/main.yml).
+See [`defaults/main.yml`](defaults/main.yml) for the complete list
+of default values.
 
 | Variable | Default | Description |
-|---|---:|---|
-| `openlitespeed_admin_user` | `admin` | WebAdmin Console username |
-| `openlitespeed_admin_password` | `""` | Optional WebAdmin password. Empty leaves package-generated credentials unchanged. A supplied password must be at least 12 characters. |
-| `openlitespeed_webadmin_enabled` | `false` | Whether to enable the WebAdmin Console. Disabled by default. |
-| `openlitespeed_webadmin_allowed_ips` | `[]` | Required IP addresses/CIDRs when WebAdmin is enabled. Empty allowlists are rejected to prevent accidentally allowing every IP. |
-| `openlitespeed_php_packages` | `[]` | LSPHP packages to install, e.g. `['lsphp84']` |
-| `openlitespeed_service_name` | `lshttpd` | systemd service name |
-| `openlitespeed_http_port` | `8088` | Default HTTP listener port |
-| `openlitespeed_http_wait_host` | `127.0.0.1` | Address used by the role to check the HTTP listener |
-| `openlitespeed_admin_port` | `7080` | WebAdmin Console port |
-| `openlitespeed_admin_wait_host` | `127.0.0.1` | Address used by the role to check the WebAdmin listener |
-| `openlitespeed_repo_install_url` | `https://repo.litespeed.sh` | Official repository bootstrap URL |
+|---|---|---|
+| `openlitespeed_admin_user` | `admin` | WebAdmin Console username. |
+| `openlitespeed_admin_password` | `""` | Optional WebAdmin password. Empty leaves package-generated credentials unchanged. A supplied password must contain at least 12 characters. |
+| `openlitespeed_webadmin_enabled` | `false` | Enables the WebAdmin Console. Disabled by default. |
+| `openlitespeed_webadmin_allowed_ips` | `[]` | List of allowed IP addresses or CIDR networks. Required when WebAdmin is enabled. |
+| `openlitespeed_php_packages` | `[]` | Optional LSPHP packages, for example `lsphp84`. |
+| `openlitespeed_service_name` | `lshttpd` | systemd service name for non-Debian systems. |
+| `openlitespeed_service_name_debian` | `lsws` | systemd service name used on Debian. |
+| `openlitespeed_http_port` | `8088` | HTTP listener port. |
+| `openlitespeed_http_wait_host` | `127.0.0.1` | Address used to check the HTTP listener. |
+| `openlitespeed_admin_port` | `7080` | WebAdmin listener port. |
+| `openlitespeed_admin_wait_host` | `127.0.0.1` | Address used to check the WebAdmin listener. |
+| `openlitespeed_repo_install_url` | `https://repo.litespeed.sh` | Official LiteSpeed repository bootstrap URL. |
+
+The role selects the systemd service name based on the target distribution.
+On Debian, `openlitespeed_service_name_debian` is used. On other supported
+distributions, `openlitespeed_service_name` is used.
 
 ## WebAdmin Security
 
-Starting with OpenLiteSpeed 1.9.4, the WebAdmin Console is disabled unless `/usr/local/lsws/admin/conf/enable_webadmin` exists. This role manages that file:
+The WebAdmin Console is disabled by default.
 
-- With `openlitespeed_webadmin_enabled: false` (default), the role removes the file and disables the WebAdmin Console.
-- To enable WebAdmin, set `openlitespeed_webadmin_enabled: true` and provide one or more IP addresses/CIDRs in `openlitespeed_webadmin_allowed_ips`.
-- An empty allowlist is deliberately rejected. In OpenLiteSpeed, an empty `enable_webadmin` file allows access from any IP.
-- Clients outside the allowlist receive HTTP `403 Forbidden`.
+Starting with OpenLiteSpeed 1.9.4, WebAdmin access is controlled through
+the following file:
+
+```text
+/usr/local/lsws/admin/conf/enable_webadmin
+```
+
+The role manages this file automatically.
+
+- When `openlitespeed_webadmin_enabled` is `false`, the role removes the
+  file and disables the WebAdmin Console.
+- When enabled, the role creates the file using the configured IP/CIDR
+  allowlist.
+- An empty allowlist is rejected.
+- Requests from clients outside the allowlist receive HTTP `403 Forbidden`.
 
 Example:
 
 ```yaml
 openlitespeed_webadmin_enabled: true
+
 openlitespeed_webadmin_allowed_ips:
-  - 192.0.2.10/32
-  - 2001:db8:1234::/48
+  - "192.0.2.10/32"
+  - "2001:db8:1234::/48"
 ```
 
-Replace the documentation-only addresses above with the actual administrator IPs or networks. This setting controls WebAdmin application access; it does not configure the host firewall or close the TCP listener. Restrict the WebAdmin port in the firewall/security group as an additional layer.
+Replace the documentation-only addresses with the actual administrator
+IP addresses or networks.
 
-The role protects credential files as follows:
+**Important:** The allowlist controls access to the WebAdmin application.
+It does not configure the host firewall or security groups. Restrict
+access to the WebAdmin port at the network level as an additional
+security measure.
 
-- `/usr/local/lsws/adminpasswd`: `root:root`, mode `0600`.
-- `/usr/local/lsws/admin/conf/htpasswd`: `lsadm:lsadm`, mode `0600` so the WebAdmin process can read it.
-- `/usr/local/lsws/admin/conf/.ansible_managed_password`: `root:root`, mode `0600`.
+### Credential file permissions
 
-A supplied `openlitespeed_admin_password` is applied once. A marker prevents subsequent role runs from overwriting a password changed manually through WebAdmin. To intentionally apply a new Ansible-managed password, remove `/usr/local/lsws/admin/conf/.ansible_managed_password` before the next role run and update the vaulted variable.
+The role applies the following ownership and permissions:
 
-Store production passwords in Ansible Vault rather than in plaintext inventory files.
+| File | Owner | Mode |
+|---|---|---|
+| `/usr/local/lsws/adminpasswd` | `root:root` | `0600` |
+| `/usr/local/lsws/admin/conf/htpasswd` | `lsadm:lsadm` | `0600` |
+| `/usr/local/lsws/admin/conf/.ansible_managed_password` | `root:root` | `0600` |
+
+### Password management
+
+When `openlitespeed_admin_password` is provided, the role applies it once.
+
+A marker file prevents subsequent role runs from overwriting a password
+that has been changed manually through WebAdmin.
+
+To intentionally apply a new Ansible-managed password:
+
+1. Update the password stored in Ansible Vault.
+2. Remove the marker file:
+
+   ```text
+   /usr/local/lsws/admin/conf/.ansible_managed_password
+   ```
+
+3. Run the role again.
+
+The password-setting task does not expose the password in Ansible output.
+
+Store production passwords in Ansible Vault rather than in plaintext
+inventory files.
 
 ## Example Playbook
 
 ```yaml
-- hosts: web_servers
+---
+- name: Deploy OpenLiteSpeed
+  hosts: web_servers
   become: true
+
   vars:
     openlitespeed_admin_password: "{{ vault_openlitespeed_admin_password }}"
+
     openlitespeed_webadmin_enabled: true
     openlitespeed_webadmin_allowed_ips:
-      - "192.0.2.10/32"  # Replace with your administrator's public IP.
+      - "192.0.2.10/32"
+
+    openlitespeed_php_packages:
+      - lsphp84
+      - lsphp84-common
+      - lsphp84-mysql
+
   roles:
     - role: halif.openlitespeed
-      vars:
-        openlitespeed_php_packages:
-          - lsphp84
-          - lsphp84-common
-          - lsphp84-mysql
 ```
 
-After the role runs:
+## Default Ports
 
-- The default demo site is at `http://<server-ip>:8088`.
-- The WebAdmin Console is at `https://<server-ip>:7080` only when explicitly enabled and the client IP is allowlisted.
-- If `openlitespeed_admin_password` is empty, the package-generated credentials are left unchanged. The generated password file is readable only by `root`.
+Unless overridden, the role configures:
+
+| Service | Port |
+|---|---:|
+| HTTP listener | `8088` |
+| WebAdmin listener | `7080` |
+
+After a successful run:
+
+- The default Example website is available at
+  `http://<server-ip>:8088`.
+- The WebAdmin Console is available at
+  `https://<server-ip>:7080` only when explicitly enabled and the
+  connecting client is allowed by the IP/CIDR allowlist.
+
+The role does not configure the host firewall.
 
 ## Testing
 
-The role is tested with [Molecule](https://molecule.readthedocs.io/) on Ubuntu 22.04 and Rocky Linux 9. The scenario uses non-default listener ports and verifies WebAdmin allowlisting, successful and unsuccessful login attempts, credential-file permissions, HTTP response and service state.
+The role uses [Molecule](https://molecule.readthedocs.io/) with the Docker
+driver.
+
+The GitHub Actions workflow runs separate jobs for:
+
+- Ubuntu 22.04
+- Ubuntu 24.04
+- Debian 12
+- Rocky Linux 8
+- Rocky Linux 9
+
+A separate Lint job runs `yamllint` and `ansible-lint`.
+
+The Molecule scenario verifies:
+
+- OpenLiteSpeed installation and executable server binary.
+- systemd service state and boot enablement.
+- OpenLiteSpeed configuration syntax.
+- HTTP and WebAdmin listener ports.
+- HTTP response.
+- WebAdmin IP allowlist enforcement.
+- Successful and unsuccessful WebAdmin authentication.
+- Credential file ownership and permissions.
+- Idempotency.
+- Recovery from manual listener configuration drift.
+- Preservation of manually rotated WebAdmin passwords.
+
+### Running Molecule locally
+
+Requirements:
+
+- Python and pip.
+- Docker Engine running.
+- Ansible.
+- Molecule with the Docker driver.
+
+Install the test dependencies:
 
 ```bash
 pip install ansible molecule "molecule-plugins[docker]" docker
+```
+
+Run the default Molecule scenario:
+
+```bash
 molecule test
 ```
+
+By default, the Molecule configuration selects the Ubuntu 22.04 test
+image. The GitHub Actions workflow overrides the platform and image
+through environment variables for each operating system.
 
 ## License
 
